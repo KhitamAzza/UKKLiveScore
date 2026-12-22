@@ -1,0 +1,17 @@
+// Import the functions you need from the SDKs you need
+import { initializeApp } from "firebase/app";
+// TODO: Add SDKs for Firebase products that you want to use
+// https://firebase.google.com/docs/web/setup#available-libraries
+
+// Your web app's Firebase configuration
+const firebaseConfig = {
+  apiKey: "AIzaSyBaXT2BgbE2WJgU1dqpgZf3fAz9W6O7al8",
+  authDomain: "livescore-42072.firebaseapp.com",
+  projectId: "livescore-42072",
+  storageBucket: "livescore-42072.firebasestorage.app",
+  messagingSenderId: "713631311388",
+  appId: "1:713631311388:web:4832ae3565959b679021d9"
+};
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
