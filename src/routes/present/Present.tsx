@@ -54,8 +54,12 @@ export function Present() {
   const session = useSession();
 
   if (session?.screen === 'slides') {
-    return <SlidesViewer key={session.currentPresenterId} />;
-  }
+  return (
+    <ErrorBoundary key={session.currentPresenterId}>
+      <SlidesViewer />
+    </ErrorBoundary>
+  );
+}
 
   if (session?.screen === 'standby') {
     return <StandbyScreen />;
@@ -235,8 +239,7 @@ useEffect(() => {
 
   return (
     <div className="relative flex h-screen w-screen items-center justify-center overflow-hidden bg-black">
-      {/* Keep the error boundary inside SlidesViewer so it can recover from viewer crashes. */}
-      <ErrorBoundary>
+      {/* react-pdf suspends while loading, so the boundary must sit inside SlidesViewer */}
       <Suspense fallback={<div className="text-slate-500">Loading slides…</div>}>
         <Document
           file={file}
@@ -266,7 +269,6 @@ useEffect(() => {
           </Suspense>
         </Document>
       </Suspense>
-      </ErrorBoundary>
 
       <div
         className={`pointer-events-none absolute left-6 top-6 rounded-xl bg-black/60 px-4 py-2.5 text-white backdrop-blur-sm transition-opacity duration-500 ${
