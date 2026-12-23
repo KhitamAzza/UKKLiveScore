@@ -2,6 +2,20 @@ import { get, push, ref, update } from 'firebase/database';
 import { db } from './firebase';
 import type { Presenter, Result } from './types';
 
+function rosterEntryFromPresenter(p: Presenter, orderOverride?: number) {
+  return {
+    name: p.name,
+    class: p.class,
+    order: orderOverride ?? p.order,
+    type: p.type,
+    members: p.members ?? [],
+    title: p.title ?? '',
+    hasSlides: p.slidesData ? true : null,
+    slidesSizeMB: p.slidesData
+      ? Math.round(((p.slidesData.length * 0.75) / (1024 * 1024)) * 10) / 10
+      : null,
+  };
+}
 
 export async function addPresenter(data: Omit<Presenter, 'order'>) {
   const snap = await get(ref(db, 'presenters'));
@@ -11,10 +25,11 @@ export async function addPresenter(data: Omit<Presenter, 'order'>) {
 
   const newRef = push(ref(db, 'presenters'));
   const pid = newRef.key!;
+  const full = { ...data, order };
 
   await update(ref(db), {
-    [`presenters/${pid}`]: { ...data, order },
-    [`roster/${pid}`]: { name: data.name, class: data.class, order },
+    [`presenters/${pid}`]: full,
+    [`roster/${pid}`]: rosterEntryFromPresenter(full),
   });
   return pid;
 }
@@ -30,8 +45,11 @@ export async function updatePresenter(pid: string, patch: Partial<Presenter>) {
   const updates: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(patch)) {
     updates[`presenters/${pid}/${k}`] = v;
-    if (k === 'name' || k === 'class' || k === 'order') {
+    if (k === 'name' || k === 'class' || k === 'order' || k === 'type' || k === 'title') {
       updates[`roster/${pid}/${k}`] = v;
+    }
+    if (k === 'members') {
+      updates[`roster/${pid}/members`] = v ?? [];
     }
   }
   await update(ref(db), updates);
@@ -40,17 +58,12 @@ export async function updatePresenter(pid: string, patch: Partial<Presenter>) {
 export async function syncAllRoster(presenters: Record<string, Presenter>) {
   const updates: Record<string, unknown> = {};
   for (const [pid, p] of Object.entries(presenters)) {
-    updates[`roster/${pid}`] = {
-      name: p.name,
-      class: p.class,
-      order: p.order,
-    };
+    updates[`roster/${pid}`] = rosterEntryFromPresenter(p);
   }
   await update(ref(db), updates);
 }
-export async function addPresentersBulk(
-  items: Array<Omit<Presenter, 'order'>>
-): Promise<number> {
+
+export async function addPresentersBulk(items: Array<Omit<Presenter, 'order'>>) {
   if (items.length === 0) return 0;
 
   const snap = await get(ref(db, 'presenters'));
@@ -64,14 +77,16 @@ export async function addPresentersBulk(
     maxOrder += 1;
     const newRef = push(ref(db, 'presenters'));
     const pid = newRef.key!;
-    updates[`presenters/${pid}`] = { ...data, order: maxOrder };
-    updates[`roster/${pid}`] = { name: data.name, class: data.class, order: maxOrder };
+    const full = { ...data, order: maxOrder };
+    updates[`presenters/${pid}`] = full;
+    updates[`roster/${pid}`] = rosterEntryFromPresenter(full);
     count += 1;
   }
 
   await update(ref(db), updates);
   return count;
 }
+
 export async function deleteAllPresenters(): Promise<number> {
   const [presentersSnap, resultsSnap, sessionSnap] = await Promise.all([
     get(ref(db, 'presenters')),
@@ -90,7 +105,6 @@ export async function deleteAllPresenters(): Promise<number> {
   if (pids.size === 0) return 0;
 
   const updates: Record<string, unknown> = {};
-
   for (const pid of pids) {
     updates[`presenters/${pid}`] = null;
     updates[`roster/${pid}`] = null;

@@ -91,3 +91,14 @@ export interface Presenter {
   scores?: Record<string, ScoreEntry>;
   donePresenting?: boolean;
 }
+export interface RosterEntry {
+  name: string;
+  class: string;
+  order: number;
+  type?: PresenterType;
+  members?: string[];
+  title?: string;
+  hasSlides?: boolean;
+  slidesSizeMB?: number;
+  slidesUploadedAt?: number;
+}

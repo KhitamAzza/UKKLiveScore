@@ -1,7 +1,7 @@
 import { ref, update } from 'firebase/database';
 import { db } from './firebase';
 
-const MAX_RAW_MB = 10;
+export const MAX_RAW_MB = 10;
 
 export async function uploadSlides(presenterId: string, file: File): Promise<void> {
   if (file.type !== 'application/pdf') {
@@ -16,21 +16,27 @@ export async function uploadSlides(presenterId: string, file: File): Promise<voi
   }
 
   const base64 = await fileToBase64(file);
+  const roundedMB = Math.round(sizeMB * 10) / 10;
 
-  await update(ref(db, `presenters/${presenterId}`), {
-    slidesData: base64,
-    slidesTotal: null, // viewer repopulates this when it loads the PDF
+  await update(ref(db), {
+    [`presenters/${presenterId}/slidesData`]: base64,
+    [`presenters/${presenterId}/slidesTotal`]: null,
+    [`roster/${presenterId}/hasSlides`]: true,
+    [`roster/${presenterId}/slidesSizeMB`]: roundedMB,
+    [`roster/${presenterId}/slidesUploadedAt`]: Date.now(),
   });
 }
 
 export async function deleteSlides(presenterId: string) {
-  await update(ref(db, `presenters/${presenterId}`), {
-    slidesData: null,
-    slidesTotal: null,
+  await update(ref(db), {
+    [`presenters/${presenterId}/slidesData`]: null,
+    [`presenters/${presenterId}/slidesTotal`]: null,
+    [`roster/${presenterId}/hasSlides`]: null,
+    [`roster/${presenterId}/slidesSizeMB`]: null,
+    [`roster/${presenterId}/slidesUploadedAt`]: null,
   });
 }
 
-/** Approximate size in MB from the base64 string length. */
 export function slidesSizeMB(base64: string): number {
   return Math.round((base64.length * 0.75) / (1024 * 1024) * 10) / 10;
 }
