@@ -79,7 +79,8 @@ export function ExaminerList() {
 
         <ul className="space-y-3">
           {list.map(([code, e]) => {
-            const joinUrl = `${window.location.origin}/judge?code=${code}`;
+            const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+            const joinUrl = `${window.location.origin}${base}/judge?code=${code}`;
             const joined = !!e.joinedBy;
             return (
               <li

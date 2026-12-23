@@ -84,12 +84,13 @@ export function PrintSheet({ onClose }: { onClose: () => void }) {
 }
 
 function QrCard({ code, name, qrPx }: { code: string; name: string; qrPx: number }) {
-  const url = `${window.location.origin}/judge?code=${code}`;
+  const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+  const joinUrl = `${window.location.origin}${base}/judge?code=${code}`;
   return (
     <div className="qr-item">
       <p className="qr-name">{name}</p>
       <div className="qr-box">
-        <QRCodeSVG value={url} size={qrPx} level="M" />
+        <QRCodeSVG value={joinUrl} size={qrPx} level="M" />
       </div>
       <p className="qr-code">Code: {code}</p>
     </div>
