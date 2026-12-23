@@ -13,7 +13,9 @@ export async function startSlides(presenterId: string) {
   const presenter = presenterSnap.val() as Presenter | null;
 
   if (!presenter) throw new Error('Presenter not found');
-  if (!presenter.slidesData) throw new Error('Presenter has no slides uploaded');
+  if (!presenter.hasSlides && !presenter.slidesData) {
+  throw new Error('Presenter has no slides uploaded');
+}
 
   const updates: Record<string, unknown> = {
     'session/screen': 'slides',

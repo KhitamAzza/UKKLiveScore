@@ -13,7 +13,7 @@ import {
 import {
   uploadSlides,
   deleteSlides,
-  slidesSizeMB,
+  getPresenterSlidesMB,
 } from '../../lib/slidesUpload';
 import { startSlides } from '../../lib/session';
 import { PresenterForm } from './PresenterForm';
@@ -200,7 +200,8 @@ function PresenterCard({
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const hasSlides = !!p.slidesData;
+  const hasSlides = !!p.hasSlides || !!p.slidesData;
+  const sizeMB = getPresenterSlidesMB(p);
   const isDone = !!p.donePresenting;
 
   async function handleUpload(file: File | undefined) {
@@ -303,7 +304,7 @@ function PresenterCard({
           {hasSlides ? (
             <>
               <span className="rounded bg-success/15 px-2 py-0.5 text-xs text-success">
-                Slides {slidesSizeMB(p.slidesData!).toFixed(1)} MB
+                Slides {sizeMB.toFixed(1)} MB
               </span>
 
               <label

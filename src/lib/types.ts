@@ -88,9 +88,13 @@ export interface Presenter {
   title?: string;
   slidesData?: string;
   slidesTotal?: number;
+  hasSlides?: boolean;
+  slidesSizeMB?: number;
+  slidesChunkCount?: number;
   scores?: Record<string, ScoreEntry>;
   donePresenting?: boolean;
 }
+
 export interface RosterEntry {
   name: string;
   class: string;

@@ -10,10 +10,8 @@ function rosterEntryFromPresenter(p: Presenter, orderOverride?: number) {
     type: p.type,
     members: p.members ?? [],
     title: p.title ?? '',
-    hasSlides: p.slidesData ? true : null,
-    slidesSizeMB: p.slidesData
-      ? Math.round(((p.slidesData.length * 0.75) / (1024 * 1024)) * 10) / 10
-      : null,
+    hasSlides: p.hasSlides || p.slidesData ? true : null,
+slidesSizeMB: p.slidesSizeMB ?? (p.slidesData ? Math.round(((p.slidesData.length * 0.75) / (1024 * 1024)) * 10) / 10 : null),
   };
 }
 
@@ -38,6 +36,7 @@ export async function removePresenter(pid: string) {
   await update(ref(db), {
     [`presenters/${pid}`]: null,
     [`roster/${pid}`]: null,
+    [`slideFiles/${pid}`]: null,
   });
 }
 

@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { Document, Page, pdfjs } from 'react-pdf';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import { useMeta, usePresenters, useSession, useSlides } from '../../lib/hooks';
+import { useMeta, usePresenters, useSession, useSlides, useSlideFile } from '../../lib/hooks';
 import { bumpPage, setSlidePage, setSlideTotal } from '../../lib/slides';
 import { ScoringView } from './ScoringView';
 
@@ -127,9 +127,23 @@ useEffect(() => {
     return () => clearTimeout(t);
   }, [slides?.page]);
 
-  const base64 = slides
+  const slideFile = useSlideFile(slides?.presenterId ?? null);
+  const legacyBase64 = slides
     ? presenters[slides.presenterId]?.slidesData
     : undefined;
+
+  const base64 = useMemo(() => {
+    if (slideFile?.chunkCount && slideFile.chunks) {
+      const parts: string[] = [];
+      for (let i = 0; i < slideFile.chunkCount; i++) {
+        const c = slideFile.chunks[i] ?? slideFile.chunks[String(i)];
+        if (typeof c !== 'string') return undefined;
+        parts.push(c);
+      }
+      return parts.join('');
+    }
+    return legacyBase64;
+  }, [slideFile, legacyBase64]);
 
   // Same Blob across renders, so <Document> only loads it once
   const file = useMemo(

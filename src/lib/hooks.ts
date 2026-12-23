@@ -66,3 +66,26 @@ export function useMyScore(pid: string | null, code: string | null) {
 }
 export const useRoster = () =>
   useRealtime<Record<string, RosterEntry>>('roster') ?? {};
+export interface SlideFile {
+  chunkCount?: number;
+  sizeMB?: number;
+  updatedAt?: number;
+  chunks?: Record<string, string>;
+}
+
+export function useSlideFile(pid: string | null) {
+  const [value, setValue] = useState<SlideFile | null>(null);
+
+  useEffect(() => {
+    if (!pid) {
+      setValue(null);
+      return;
+    }
+    const unsub = onValue(ref(db, `slideFiles/${pid}`), (snap) => {
+      setValue((snap.val() as SlideFile) ?? null);
+    });
+    return unsub;
+  }, [pid]);
+
+  return value;
+}
