@@ -15,9 +15,9 @@ import {
   deleteSlides,
   getPresenterSlidesMB,
 } from '../../lib/slidesUpload';
-import { startSlides } from '../../lib/session';
+import { startPresentation, toggleSlides } from '../../lib/session';
+import type { Presenter, ScreenMode } from '../../lib/types';
 import { PresenterForm } from './PresenterForm';
-import type { Presenter } from '../../lib/types';
 import { ImportPresentersForm } from './ImportPresentersForm';
 
 export function PresenterList() {
@@ -174,9 +174,8 @@ export function PresenterList() {
             key={pid}
             pid={pid}
             presenter={p}
-            isCurrent={
-              session?.currentPresenterId === pid && session.screen === 'slides'
-            }
+            isCurrent={session?.currentPresenterId === pid}
+            screen={session?.screen ?? 'idle'}
             onRemove={() => handleRemove(pid, p.name)}
           />
         ))}
@@ -189,15 +188,18 @@ function PresenterCard({
   pid,
   presenter: p,
   isCurrent,
+  screen,
   onRemove,
 }: {
   pid: string;
   presenter: Presenter;
   isCurrent: boolean;
+  screen: ScreenMode;
   onRemove: () => void;
 }) {
   const [uploading, setUploading] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [toggling, setToggling] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const hasSlides = !!p.hasSlides || !!p.slidesData;
@@ -231,11 +233,23 @@ function PresenterCard({
     setError(null);
     setStarting(true);
     try {
-      await startSlides(pid);
+      await startPresentation(pid);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to start');
     } finally {
       setStarting(false);
+    }
+  }
+
+  async function handleToggleSlides() {
+    setError(null);
+    setToggling(true);
+    try {
+      await toggleSlides();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to toggle slides');
+    } finally {
+      setToggling(false);
     }
   }
 
@@ -246,6 +260,8 @@ function PresenterCard({
       setError(err instanceof Error ? err.message : 'Failed to update');
     }
   }
+
+  const canToggleSlides = isCurrent && (screen === 'standby' || screen === 'slides');
 
   return (
     <li
@@ -368,11 +384,25 @@ function PresenterCard({
 
           <button
             onClick={handleStart}
-            disabled={!hasSlides || starting}
+            disabled={starting || screen === 'scoring'}
             className="rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-primary-hover disabled:opacity-40"
           >
-            {starting ? 'Starting…' : isCurrent ? 'Restart slides' : 'Start slides'}
+            {starting ? 'Starting…' : isCurrent ? 'Restart' : 'Start'}
           </button>
+
+          {canToggleSlides && (
+            <button
+              onClick={handleToggleSlides}
+              disabled={toggling}
+              className="rounded-lg border border-line-strong px-3 py-1.5 text-xs text-muted transition-colors hover:border-ink/40 hover:text-ink disabled:opacity-40"
+            >
+              {toggling
+                ? 'Toggling…'
+                : screen === 'slides'
+                ? 'Hide slides'
+                : 'Show slides'}
+            </button>
+          )}
         </div>
       </div>
 

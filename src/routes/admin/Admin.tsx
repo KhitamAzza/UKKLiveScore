@@ -69,7 +69,11 @@ if (screen === 'slides') {
   }
 }
       if (e.key === ' ') {
-        if (screen === 'slides') { e.preventDefault(); startScoring().catch(console.error); return; }
+  if (screen === 'slides' || screen === 'standby') {
+    e.preventDefault();
+    startScoring().catch(console.error);
+    return;
+  }
         if (canReveal) { e.preventDefault(); revealScores().catch(console.error); return; }
         if (screen === 'scoring' && phase === 'revealed') { e.preventDefault(); advanceToIdle().catch(console.error); return; }
       }

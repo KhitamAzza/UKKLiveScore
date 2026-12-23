@@ -2,8 +2,7 @@ import { get, ref, update } from 'firebase/database';
 import { db } from './firebase';
 import type { Presenter, Examiner, Criterion, CriterionAverage } from './types';
 
-
-export async function startSlides(presenterId: string) {
+export async function startPresentation(presenterId: string) {
   const [sessionSnap, presenterSnap] = await Promise.all([
     get(ref(db, 'session')),
     get(ref(db, `presenters/${presenterId}`)),
@@ -13,17 +12,15 @@ export async function startSlides(presenterId: string) {
   const presenter = presenterSnap.val() as Presenter | null;
 
   if (!presenter) throw new Error('Presenter not found');
-  if (!presenter.hasSlides && !presenter.slidesData) {
-  throw new Error('Presenter has no slides uploaded');
-}
 
   const updates: Record<string, unknown> = {
-    'session/screen': 'slides',
+    'session/screen': 'standby',
     'session/currentPresenterId': presenterId,
     'session/currentPresenterName': presenter.name,
     'session/currentPresenterClass': presenter.class,
     'session/scoringPhase': null,
     'session/revealAt': null,
+    'session/allowScoreEdits': false,
     slides: {
       presenterId,
       name: presenter.name,
@@ -32,11 +29,9 @@ export async function startSlides(presenterId: string) {
       total: 0,
       updatedAt: Date.now(),
     },
-    // Presenter is now active — clear any old "done" mark
     [`presenters/${presenterId}/donePresenting`]: null,
   };
 
-  // Switching from another presenter → mark them done
   const prevPid = session?.currentPresenterId;
   if (prevPid && prevPid !== presenterId) {
     updates[`presenters/${prevPid}/donePresenting`] = true;
@@ -45,16 +40,41 @@ export async function startSlides(presenterId: string) {
   await update(ref(db), updates);
 }
 
-export async function advanceToIdle() {
-  await update(ref(db), {
-    'session/screen': 'idle',
-    'session/currentPresenterId': null,
-    'session/currentPresenterName': null,
-    'session/currentPresenterClass': null,
-    'session/scoringPhase': null,
-    'session/revealAt': null,
-  });
+export async function startNextPresentation() {
+  const [presentersSnap, sessionSnap] = await Promise.all([
+    get(ref(db, 'presenters')),
+    get(ref(db, 'session')),
+  ]);
+  const presenters = (presentersSnap.val() ?? {}) as Record<string, Presenter>;
+  const session = sessionSnap.val() as { currentPresenterId?: string | null } | null;
+
+  const sorted = Object.entries(presenters)
+    .map(([pid, p]) => ({ pid, ...p }))
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+
+  const currentId = session?.currentPresenterId ?? null;
+
+  let next = sorted.find((p) => !p.donePresenting && p.pid !== currentId);
+  if (!next) next = sorted.find((p) => !p.donePresenting);
+  if (!next) throw new Error('All presenters are marked as presented.');
+
+  await startPresentation(next.pid);
+  return next.pid;
 }
+
+export async function toggleSlides() {
+  const sessionSnap = await get(ref(db, 'session'));
+  const session = sessionSnap.val() as { screen?: string; currentPresenterId?: string | null } | null;
+  if (!session || !session.currentPresenterId) throw new Error('No active presentation');
+  if (session.screen === 'standby') {
+    await update(ref(db), { 'session/screen': 'slides' });
+  } else if (session.screen === 'slides') {
+    await update(ref(db), { 'session/screen': 'standby' });
+  } else {
+    throw new Error('Not in presentation mode');
+  }
+}
+
 export async function startScoring() {
   const snap = await get(ref(db, 'session'));
   const session = snap.val();
@@ -68,9 +88,6 @@ export async function startScoring() {
   });
 }
 
-export async function setAllowScoreEdits(allow: boolean) {
-  await update(ref(db), { 'session/allowScoreEdits': allow });
-}
 export async function revealScores() {
   const [sessionSnap, presentersSnap, examinersSnap, criteriaSnap] = await Promise.all([
     get(ref(db, 'session')),
@@ -105,7 +122,6 @@ export async function revealScores() {
   const average = values.reduce((a, b) => a + b, 0) / values.length;
   const now = Date.now();
 
-  // Snapshot per-criterion averages into the result
   const criteriaAverages: Record<string, CriterionAverage> = {};
   for (const [cid, crit] of Object.entries(criteria)) {
     const vals = activeCodes
@@ -135,4 +151,19 @@ export async function revealScores() {
     },
     [`presenters/${pid}/donePresenting`]: true,
   });
+}
+
+export async function advanceToIdle() {
+  await update(ref(db), {
+    'session/screen': 'idle',
+    'session/currentPresenterId': null,
+    'session/currentPresenterName': null,
+    'session/currentPresenterClass': null,
+    'session/scoringPhase': null,
+    'session/revealAt': null,
+  });
+}
+
+export async function setAllowScoreEdits(allow: boolean) {
+  await update(ref(db), { 'session/allowScoreEdits': allow });
 }

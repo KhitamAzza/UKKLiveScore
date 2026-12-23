@@ -2,7 +2,7 @@ import { Component, Suspense, useEffect, useMemo, useState } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
 import { Document, Page, pdfjs } from 'react-pdf';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import { useMeta, useSession, useSlides, useSlidesBase64 } from '../../lib/hooks';
+import { useMeta, usePresenters, useSession, useSlides, useSlidesBase64 } from '../../lib/hooks';
 import { bumpPage, setSlidePage, setSlideTotal } from '../../lib/slides';
 import { ScoringView } from './ScoringView';
 
@@ -54,11 +54,11 @@ export function Present() {
   const session = useSession();
 
   if (session?.screen === 'slides') {
-    return (
-      <ErrorBoundary key={session.currentPresenterId}>
-        <SlidesViewer />
-      </ErrorBoundary>
-    );
+    return <SlidesViewer key={session.currentPresenterId} />;
+  }
+
+  if (session?.screen === 'standby') {
+    return <StandbyScreen />;
   }
 
   if (session?.screen === 'scoring') {
@@ -71,11 +71,53 @@ export function Present() {
 function IdleScreen() {
   const meta = useMeta();
   return (
-    <div className="flex h-screen w-screen flex-col items-center justify-center bg-slate-900">
-      <p className="text-4xl font-light text-slate-500">Waiting…</p>
+    <div className="flex h-screen w-screen flex-col items-center justify-center bg-page text-ink">
       {meta?.eventName && (
-        <p className="mt-4 text-xl text-slate-700">{meta.eventName}</p>
+        <p className="text-sm font-medium uppercase tracking-[0.3em] text-muted">
+          {meta.eventName}
+        </p>
       )}
+      <p className="mt-6 text-5xl font-bold tracking-tight">Standby</p>
+      <p className="mt-2 text-base text-muted">Waiting for next presentation</p>
+    </div>
+  );
+}
+function StandbyScreen() {
+  const session = useSession();
+  const meta = useMeta();
+  const presenters = usePresenters();
+  const pid = session?.currentPresenterId ?? null;
+  const presenter = pid ? presenters[pid] : undefined;
+
+  const name = presenter?.name ?? session?.currentPresenterName ?? '';
+  const title = presenter?.title;
+  const members = presenter?.members ?? [];
+
+  return (
+    <div className="relative flex h-screen w-screen flex-col items-center justify-center overflow-hidden bg-page text-ink">
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            'radial-gradient(circle at 50% 40%, rgba(29,78,216,0.10), transparent 60%)',
+        }}
+      />
+      <div className="relative z-10 px-6 text-center">
+        {meta?.eventName && (
+          <p className="mb-6 text-sm font-medium uppercase tracking-[0.3em] text-muted">
+            {meta.eventName}
+          </p>
+        )}
+        <div className="mb-6 inline-flex items-center gap-2 rounded-full bg-success/15 px-3 py-1 text-xs font-medium text-success">
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-success" />
+          Now presenting
+        </div>
+        <h1 className="break-words text-6xl font-bold tracking-tight">{name}</h1>
+        {title && <p className="mt-3 break-words text-2xl text-muted">{title}</p>}
+        {members.length > 0 && (
+          <p className="mt-2 break-words text-lg text-faint">{members.join(' · ')}</p>
+        )}
+      </div>
     </div>
   );
 }

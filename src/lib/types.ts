@@ -1,4 +1,4 @@
-export type ScreenMode = 'idle' | 'slides' | 'scoring';
+export type ScreenMode = 'idle' | 'standby' | 'slides' | 'scoring';
 export type ScoringPhase = 'presenting' | 'revealed';
 export type PresenterType = 'single' | 'group';
 

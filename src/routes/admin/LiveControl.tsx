@@ -1,12 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { ref, update } from 'firebase/database';
 import { db } from '../../lib/firebase';
-import { useSession, usePresenters, useExaminers, useMeta, useSlides } from '../../lib/hooks';
+import {
+  useSession,
+  usePresenters,
+  useExaminers,
+  useMeta,
+  useSlides,
+} from '../../lib/hooks';
 import {
   startScoring,
   revealScores,
   advanceToIdle,
   setAllowScoreEdits,
+  startNextPresentation,
+  toggleSlides,
 } from '../../lib/session';
 import { averageFor, purgeAllScores, getPurgePreview } from '../../lib/scoring';
 import { updatePresenter } from '../../lib/presenters';
@@ -17,11 +25,11 @@ export function LiveControl() {
   const session = useSession();
   const presenters = usePresenters();
   const examiners = useExaminers();
+  const slides = useSlides();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const slides = useSlides();
 
-  async function run(label: string, fn: () => Promise<void>) {
+  async function run(label: string, fn: () => Promise<unknown>) {
     setError(null);
     setBusy(label);
     try {
@@ -91,7 +99,10 @@ export function LiveControl() {
           )}
           {session?.scoringPhase && (
             <p>
-              Phase: <span className="font-mono font-semibold">{session.scoringPhase}</span>
+              Phase:{' '}
+              <span className="font-mono font-semibold">
+                {session.scoringPhase}
+              </span>
             </p>
           )}
           {screen === 'scoring' && (
@@ -123,60 +134,87 @@ export function LiveControl() {
         <h3 className="text-sm font-semibold text-ink">Controls</h3>
 
         {screen === 'idle' && (
-          <p className="text-sm text-faint">
-            Open the <strong className="text-ink">Presenters</strong> tab and click{' '}
-            <strong className="text-ink">Start slides</strong> on a presenter.
-          </p>
+          <div className="space-y-3">
+            <p className="text-sm text-faint">
+              Pick a presenter on the{' '}
+              <strong className="text-ink">Presenters</strong> tab, or start the
+              next one automatically.
+            </p>
+            <button
+              onClick={() => run('startNext', () => startNextPresentation())}
+              disabled={busy === 'startNext'}
+              className="w-full rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-hover disabled:opacity-50"
+            >
+              {busy === 'startNext'
+                ? 'Starting…'
+                : 'Start next presentation'}
+            </button>
+          </div>
         )}
 
-        {screen === 'slides' && (
-  <>
-    {slides && (
-      <div className="space-y-2 rounded-lg border border-line bg-surface-2 p-3">
-        <div className="flex items-center justify-between text-sm">
-          <span className="text-muted">Slide control</span>
-          <span className="font-mono font-semibold text-ink">
-            {slides.page} / {slides.total || '—'}
-          </span>
-        </div>
+        {(screen === 'standby' || screen === 'slides') && (
+          <>
+            <button
+              onClick={() => run('scoring', startScoring)}
+              disabled={busy === 'scoring'}
+              className="w-full rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-hover disabled:opacity-50"
+            >
+              {busy === 'scoring' ? 'Starting…' : 'Start scoring'}
+            </button>
 
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            onClick={() => bumpPage(-1).catch(console.error)}
-            disabled={slides.page <= 1}
-            className="rounded-lg border border-line-strong px-3 py-2 text-sm text-ink transition-colors hover:bg-ink/5 disabled:opacity-40"
-          >
-            ← Previous
-          </button>
-          <button
-            onClick={() => bumpPage(1).catch(console.error)}
-            disabled={slides.total > 0 && slides.page >= slides.total}
-            className="rounded-lg border border-line-strong px-3 py-2 text-sm text-ink transition-colors hover:bg-ink/5 disabled:opacity-40"
-          >
-            Next →
-          </button>
-        </div>
+            <button
+              onClick={() => run('toggle', toggleSlides)}
+              disabled={busy === 'toggle'}
+              className="w-full rounded-lg border border-line-strong px-4 py-2 text-sm text-muted transition-colors hover:border-ink/40 hover:text-ink disabled:opacity-50"
+            >
+              {busy === 'toggle'
+                ? 'Toggling…'
+                : screen === 'slides'
+                ? 'Hide slides'
+                : 'Show slides'}
+            </button>
 
-        <SlideJump total={slides.total} />
-      </div>
-    )}
+            <button
+              onClick={() => run('idle', advanceToIdle)}
+              disabled={busy === 'idle'}
+              className="w-full rounded-lg border border-line-strong px-4 py-2 text-sm text-muted transition-colors hover:border-ink/40 hover:text-ink"
+            >
+              Cancel presentation
+            </button>
 
-    <button
-      onClick={() => run('scoring', startScoring)}
-      disabled={busy === 'scoring'}
-      className="w-full rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-hover disabled:opacity-50"
-    >
-      {busy === 'scoring' ? 'Starting…' : 'Start scoring'}
-    </button>
-    <button
-      onClick={() => run('idle', advanceToIdle)}
-      disabled={busy === 'idle'}
-      className="w-full rounded-lg border border-line-strong px-4 py-2 text-sm text-muted transition-colors hover:border-ink/40 hover:text-ink"
-    >
-      Cancel presentation
-    </button>
-  </>
-)}
+            {screen === 'slides' && slides && (
+              <div className="space-y-2 rounded-lg border border-line bg-surface-2 p-3">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted">Slide control</span>
+                  <span className="font-mono font-semibold text-ink">
+                    {slides.page} / {slides.total || '—'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    onClick={() => bumpPage(-1).catch(console.error)}
+                    disabled={slides.page <= 1}
+                    className="rounded-lg border border-line-strong px-3 py-2 text-sm text-ink transition-colors hover:bg-ink/5 disabled:opacity-40"
+                  >
+                    ← Previous
+                  </button>
+                  <button
+                    onClick={() => bumpPage(1).catch(console.error)}
+                    disabled={
+                      slides.total > 0 && slides.page >= slides.total
+                    }
+                    className="rounded-lg border border-line-strong px-3 py-2 text-sm text-ink transition-colors hover:bg-ink/5 disabled:opacity-40"
+                  >
+                    Next →
+                  </button>
+                </div>
+
+                <SlideJump total={slides.total} />
+              </div>
+            )}
+          </>
+        )}
 
         {screen === 'scoring' && session?.scoringPhase === 'presenting' && (
           <>
@@ -241,13 +279,15 @@ export function LiveControl() {
       </div>
 
       {error && (
-        <p className="rounded-lg bg-danger/15 px-3 py-2 text-sm text-danger">{error}</p>
+        <p className="rounded-lg bg-danger/15 px-3 py-2 text-sm text-danger">
+          {error}
+        </p>
       )}
     </div>
   );
 }
 
-// ---- Per-presenter title editor (module-level, not nested) ----
+// ---- Per-presenter title editor ----
 function TitleEditor({ pid, title }: { pid: string; title?: string }) {
   const [value, setValue] = useState(title ?? '');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -310,6 +350,8 @@ function EventTitleEditor() {
     />
   );
 }
+
+// ---- Slide jump input ----
 function SlideJump({ total }: { total: number }) {
   const [value, setValue] = useState('');
   const max = total || 1;
