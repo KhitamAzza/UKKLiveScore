@@ -129,59 +129,42 @@ export function LiveControl() {
         </div>
       )}
 
-      {/* Controls */}
+            {/* Controls */}
       <div className="space-y-3 rounded-xl border border-line bg-surface p-5">
         <h3 className="text-sm font-semibold text-ink">Controls</h3>
 
+        {/* Start + slide toggle: always visible, disabled when not applicable */}
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            onClick={() => run('startNext', () => startNextPresentation())}
+            disabled={screen !== 'idle' || busy !== null}
+            className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-hover disabled:opacity-40"
+          >
+            {busy === 'startNext' ? 'Starting…' : 'Start next'}
+          </button>
+
+          <button
+            onClick={() => run('toggle', toggleSlides)}
+            disabled={(screen !== 'standby' && screen !== 'slides') || busy !== null}
+            className="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink transition-colors hover:border-ink/40 disabled:opacity-40"
+          >
+            {busy === 'toggle'
+              ? 'Toggling…'
+              : screen === 'slides'
+              ? 'Hide slides'
+              : 'Show slides'}
+          </button>
+        </div>
+
         {screen === 'idle' && (
-          <div className="space-y-3">
-            <p className="text-sm text-faint">
-              Pick a presenter on the{' '}
-              <strong className="text-ink">Presenters</strong> tab, or start the
-              next one automatically.
-            </p>
-            <button
-              onClick={() => run('startNext', () => startNextPresentation())}
-              disabled={busy === 'startNext'}
-              className="w-full rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-hover disabled:opacity-50"
-            >
-              {busy === 'startNext'
-                ? 'Starting…'
-                : 'Start next presentation'}
-            </button>
-          </div>
+          <p className="text-sm text-faint">
+            Pick a presenter on the <strong className="text-ink">Presenters</strong> tab,
+            or press Start next.
+          </p>
         )}
 
         {(screen === 'standby' || screen === 'slides') && (
           <>
-            <button
-              onClick={() => run('scoring', startScoring)}
-              disabled={busy === 'scoring'}
-              className="w-full rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-hover disabled:opacity-50"
-            >
-              {busy === 'scoring' ? 'Starting…' : 'Start scoring'}
-            </button>
-
-            <button
-              onClick={() => run('toggle', toggleSlides)}
-              disabled={busy === 'toggle'}
-              className="w-full rounded-lg border border-line-strong px-4 py-2 text-sm text-muted transition-colors hover:border-ink/40 hover:text-ink disabled:opacity-50"
-            >
-              {busy === 'toggle'
-                ? 'Toggling…'
-                : screen === 'slides'
-                ? 'Hide slides'
-                : 'Show slides'}
-            </button>
-
-            <button
-              onClick={() => run('idle', advanceToIdle)}
-              disabled={busy === 'idle'}
-              className="w-full rounded-lg border border-line-strong px-4 py-2 text-sm text-muted transition-colors hover:border-ink/40 hover:text-ink"
-            >
-              Cancel presentation
-            </button>
-
             {screen === 'slides' && slides && (
               <div className="space-y-2 rounded-lg border border-line bg-surface-2 p-3">
                 <div className="flex items-center justify-between text-sm">
@@ -201,9 +184,7 @@ export function LiveControl() {
                   </button>
                   <button
                     onClick={() => bumpPage(1).catch(console.error)}
-                    disabled={
-                      slides.total > 0 && slides.page >= slides.total
-                    }
+                    disabled={slides.total > 0 && slides.page >= slides.total}
                     className="rounded-lg border border-line-strong px-3 py-2 text-sm text-ink transition-colors hover:bg-ink/5 disabled:opacity-40"
                   >
                     Next →
@@ -213,6 +194,22 @@ export function LiveControl() {
                 <SlideJump total={slides.total} />
               </div>
             )}
+
+            <button
+              onClick={() => run('scoring', startScoring)}
+              disabled={busy !== null}
+              className="w-full rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-hover disabled:opacity-50"
+            >
+              {busy === 'scoring' ? 'Starting…' : 'Start scoring'}
+            </button>
+
+            <button
+              onClick={() => run('idle', advanceToIdle)}
+              disabled={busy !== null}
+              className="w-full rounded-lg border border-line-strong px-4 py-2 text-sm text-muted transition-colors hover:border-ink/40 hover:text-ink disabled:opacity-50"
+            >
+              Cancel presentation
+            </button>
           </>
         )}
 
@@ -258,7 +255,6 @@ export function LiveControl() {
           </button>
         )}
       </div>
-
       {/* Admin score entry */}
       {screen === 'scoring' && <AdminScoresPanel />}
 
