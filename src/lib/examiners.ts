@@ -1,4 +1,4 @@
-import { get, ref, remove, set, update } from 'firebase/database';
+import { get, ref, set, update } from 'firebase/database';
 import { db } from './firebase';
 import { ensureExaminerAuth } from './auth';
 import type { Examiner, Presenter, Result } from './types';

@@ -5,14 +5,6 @@ import { Present } from './routes/present/Present';
 import { Judge } from './routes/judge/Judge';
 import { Scores } from './routes/scores/Scores';
 
-function Placeholder({ name }: { name: string }) {
-  return (
-    <div className="flex h-full items-center justify-center text-slate-500 text-xl">
-      {name}
-    </div>
-  );
-}
-
 export default function App() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL}>

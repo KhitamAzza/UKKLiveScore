@@ -1,6 +1,6 @@
 import { get, ref, update } from 'firebase/database';
 import { db } from './firebase';
-import type { Presenter, Examiner, Result, Criterion, CriterionAverage, ScoreEntry } from './types';
+import type { Presenter, Examiner, Criterion, CriterionAverage, ScoreEntry } from './types';
 import { isCriteriaValid } from './Criteria';
 
 export const MAX_SCORE = 100;
