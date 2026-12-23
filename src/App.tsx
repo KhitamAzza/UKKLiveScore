@@ -15,7 +15,7 @@ function Placeholder({ name }: { name: string }) {
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
       <Routes>
         <Route path="/" element={<Navigate to="/admin" replace />} />
         <Route
