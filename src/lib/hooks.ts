@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { onValue, ref } from 'firebase/database';
+import { get, onValue, ref } from 'firebase/database';
 import { db } from './firebase';
 import type { Criterion, ScoreEntry } from './types';
 import type {
@@ -88,4 +88,60 @@ export function useSlideFile(pid: string | null) {
   }, [pid]);
 
   return value;
+}
+
+/**
+ * Loads ONE presenter's slides as a single base64 string, once.
+ * Tries the chunked slideFiles/<pid> first, then the old presenters/<pid>/slidesData.
+ * Unlike usePresenters(), it never downloads other presenters' PDFs.
+ */
+export function useSlidesBase64(pid: string | null): { base64: string | null; loading: boolean } {
+  const [state, setState] = useState<{ pid: string | null; base64: string | null; done: boolean }>({
+    pid: null,
+    base64: null,
+    done: false,
+  });
+
+  useEffect(() => {
+    if (!pid) {
+      setState({ pid: null, base64: null, done: true });
+      return;
+    }
+    let cancelled = false;
+    setState({ pid, base64: null, done: false });
+
+    (async () => {
+      let result: string | null = null;
+      try {
+        const f = (await get(ref(db, `slideFiles/${pid}`))).val() as SlideFile | null;
+        if (f?.chunkCount && f.chunks) {
+          const parts: string[] = [];
+          for (let i = 0; i < f.chunkCount; i++) {
+            const c = f.chunks[i] ?? f.chunks[String(i)];
+            if (typeof c !== 'string') break;
+            parts.push(c);
+          }
+          if (parts.length === f.chunkCount) result = parts.join('');
+        }
+        if (!result) {
+          // backwards compatibility: single-string slides on the presenter
+          const legacy = (await get(ref(db, `presenters/${pid}/slidesData`))).val();
+          if (typeof legacy === 'string' && legacy) result = legacy;
+        }
+      } catch (err) {
+        console.error('[useSlidesBase64]', err);
+      }
+      if (!cancelled) setState({ pid, base64: result, done: true });
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [pid]);
+
+  const current = state.pid === pid;
+  return {
+    base64: current ? state.base64 : null,
+    loading: !!pid && !(current && state.done),
+  };
 }

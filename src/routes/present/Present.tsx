@@ -1,11 +1,43 @@
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Component, Suspense, useEffect, useMemo, useState } from 'react';
+import type { ErrorInfo, ReactNode } from 'react';
 import { Document, Page, pdfjs } from 'react-pdf';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import { useMeta, usePresenters, useSession, useSlides, useSlideFile } from '../../lib/hooks';
+import { useMeta, useSession, useSlides, useSlidesBase64 } from '../../lib/hooks';
 import { bumpPage, setSlidePage, setSlideTotal } from '../../lib/slides';
 import { ScoringView } from './ScoringView';
 
 pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+
+// Extra files pdf.js needs for some PDFs:
+//  - wasm: decoders for JPEG 2000 / JBIG2 images (without it those images render blank)
+//  - cmaps / standard_fonts: CJK and non-embedded fonts
+//  - iccs: colour profiles
+// Defined once outside the component so react-pdf does not reload the document.
+const PDFJS_CDN = `https://unpkg.com/pdfjs-dist@${pdfjs.version}`;
+const pdfOptions = {
+  wasmUrl: `${PDFJS_CDN}/wasm/`,
+  iccUrl: `${PDFJS_CDN}/iccs/`,
+  cMapUrl: `${PDFJS_CDN}/cmaps/`,
+  cMapPacked: true,
+  standardFontDataUrl: `${PDFJS_CDN}/standard_fonts/`,
+};
+
+// Shows the error on screen instead of a blank white page if the viewer crashes
+class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state = { error: null as Error | null };
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error('[Present] crashed', error, info.componentStack);
+  }
+  render() {
+    if (this.state.error) {
+      return <Message>Something went wrong: {this.state.error.message}</Message>;
+    }
+    return this.props.children;
+  }
+}
 
 function base64ToPdfBlob(base64: string): Blob {
   // Accepts both raw base64 and a "data:application/pdf;base64,..." string
@@ -22,7 +54,11 @@ export function Present() {
   const session = useSession();
 
   if (session?.screen === 'slides') {
-    return <SlidesViewer key={session.currentPresenterId} />;
+    return (
+      <ErrorBoundary key={session.currentPresenterId}>
+        <SlidesViewer />
+      </ErrorBoundary>
+    );
   }
 
   if (session?.screen === 'scoring') {
@@ -54,7 +90,6 @@ function Message({ children }: { children: React.ReactNode }) {
 
 function SlidesViewer() {
   const slides = useSlides();
-  const presenters = usePresenters();
   const [numPages, setNumPages] = useState(0);
   const [viewportH, setViewportH] = useState(window.innerHeight);
   const [overlayVisible, setOverlayVisible] = useState(true);
@@ -127,23 +162,8 @@ useEffect(() => {
     return () => clearTimeout(t);
   }, [slides?.page]);
 
-  const slideFile = useSlideFile(slides?.presenterId ?? null);
-  const legacyBase64 = slides
-    ? presenters[slides.presenterId]?.slidesData
-    : undefined;
-
-  const base64 = useMemo(() => {
-    if (slideFile?.chunkCount && slideFile.chunks) {
-      const parts: string[] = [];
-      for (let i = 0; i < slideFile.chunkCount; i++) {
-        const c = slideFile.chunks[i] ?? slideFile.chunks[String(i)];
-        if (typeof c !== 'string') return undefined;
-        parts.push(c);
-      }
-      return parts.join('');
-    }
-    return legacyBase64;
-  }, [slideFile, legacyBase64]);
+  // Reads only this presenter's slides, once (no subscription to every presenter's PDF)
+  const { base64, loading } = useSlidesBase64(slides?.presenterId ?? null);
 
   // Same Blob across renders, so <Document> only loads it once
   const file = useMemo(
@@ -151,15 +171,23 @@ useEffect(() => {
     [base64]
   );
 
-  console.log('[SlidesViewer]', {
-    presenterId: slides?.presenterId,
-    base64Len: base64?.length ?? 0,
-    fileSize: file?.size ?? 0,
-    page: slides?.page,
-    total: slides?.total,
-  });
+  // Logs once per change (not on every render)
+  useEffect(() => {
+    console.log('[SlidesViewer] data', {
+      presenterId: slides?.presenterId,
+      loading,
+      base64Len: base64?.length ?? 0,
+      fileSize: file?.size ?? 0,
+    });
+  }, [slides?.presenterId, loading, base64, file]);
 
-  if (!slides || !file) {
+  if (!slides) {
+    return <Message>Slides unavailable</Message>;
+  }
+  if (loading) {
+    return <Message>Loading slides…</Message>;
+  }
+  if (!file) {
     return <Message>Slides unavailable</Message>;
   }
 
@@ -169,6 +197,7 @@ useEffect(() => {
       <Suspense fallback={<div className="text-slate-500">Loading slides…</div>}>
         <Document
           file={file}
+          options={pdfOptions}
           loading={<div className="text-slate-500">Loading slides…</div>}
           error={<div className="text-red-400">Failed to load slides</div>}
           onLoadSuccess={(doc) => {
