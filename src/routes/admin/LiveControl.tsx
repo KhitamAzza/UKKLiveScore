@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ref, update } from 'firebase/database';
 import { db } from '../../lib/firebase';
-import { useSession, usePresenters, useExaminers, useMeta } from '../../lib/hooks';
+import { useSession, usePresenters, useExaminers, useMeta, useSlides } from '../../lib/hooks';
 import {
   startScoring,
   revealScores,
@@ -11,6 +11,7 @@ import {
 import { averageFor, purgeAllScores, getPurgePreview } from '../../lib/scoring';
 import { updatePresenter } from '../../lib/presenters';
 import { AdminScoresPanel } from './AdminScoresPanel';
+import { bumpPage, setSlidePage } from '../../lib/slides';
 
 export function LiveControl() {
   const session = useSession();
@@ -18,6 +19,7 @@ export function LiveControl() {
   const examiners = useExaminers();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const slides = useSlides();
 
   async function run(label: string, fn: () => Promise<void>) {
     setError(null);
@@ -128,23 +130,53 @@ export function LiveControl() {
         )}
 
         {screen === 'slides' && (
-          <>
-            <button
-              onClick={() => run('scoring', startScoring)}
-              disabled={busy === 'scoring'}
-              className="w-full rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-hover disabled:opacity-50"
-            >
-              {busy === 'scoring' ? 'Starting…' : 'Start scoring'}
-            </button>
-            <button
-              onClick={() => run('idle', advanceToIdle)}
-              disabled={busy === 'idle'}
-              className="w-full rounded-lg border border-line-strong px-4 py-2 text-sm text-muted transition-colors hover:border-ink/40 hover:text-ink"
-            >
-              Cancel presentation
-            </button>
-          </>
-        )}
+  <>
+    {slides && (
+      <div className="space-y-2 rounded-lg border border-line bg-surface-2 p-3">
+        <div className="flex items-center justify-between text-sm">
+          <span className="text-muted">Slide control</span>
+          <span className="font-mono font-semibold text-ink">
+            {slides.page} / {slides.total || '—'}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            onClick={() => bumpPage(-1).catch(console.error)}
+            disabled={slides.page <= 1}
+            className="rounded-lg border border-line-strong px-3 py-2 text-sm text-ink transition-colors hover:bg-ink/5 disabled:opacity-40"
+          >
+            ← Previous
+          </button>
+          <button
+            onClick={() => bumpPage(1).catch(console.error)}
+            disabled={slides.total > 0 && slides.page >= slides.total}
+            className="rounded-lg border border-line-strong px-3 py-2 text-sm text-ink transition-colors hover:bg-ink/5 disabled:opacity-40"
+          >
+            Next →
+          </button>
+        </div>
+
+        <SlideJump total={slides.total} />
+      </div>
+    )}
+
+    <button
+      onClick={() => run('scoring', startScoring)}
+      disabled={busy === 'scoring'}
+      className="w-full rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-hover disabled:opacity-50"
+    >
+      {busy === 'scoring' ? 'Starting…' : 'Start scoring'}
+    </button>
+    <button
+      onClick={() => run('idle', advanceToIdle)}
+      disabled={busy === 'idle'}
+      className="w-full rounded-lg border border-line-strong px-4 py-2 text-sm text-muted transition-colors hover:border-ink/40 hover:text-ink"
+    >
+      Cancel presentation
+    </button>
+  </>
+)}
 
         {screen === 'scoring' && session?.scoringPhase === 'presenting' && (
           <>
@@ -276,5 +308,42 @@ function EventTitleEditor() {
       placeholder="Presentasi Akhir Semester"
       className="w-full rounded-lg border border-line-strong bg-surface-2 px-3 py-1.5 text-sm text-ink outline-none placeholder:text-faint focus:border-ink/50"
     />
+  );
+}
+function SlideJump({ total }: { total: number }) {
+  const [value, setValue] = useState('');
+  const max = total || 1;
+
+  async function go() {
+    const n = parseInt(value, 10);
+    if (!Number.isFinite(n)) return;
+    const clamped = Math.max(1, Math.min(max, n));
+    await setSlidePage(clamped).catch(console.error);
+    setValue('');
+  }
+
+  return (
+    <div className="flex items-center gap-2">
+      <input
+        type="number"
+        inputMode="numeric"
+        min={1}
+        max={max}
+        value={value}
+        onChange={(e) => setValue(e.target.value.replace(/[^0-9]/g, ''))}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') go();
+        }}
+        placeholder="Jump to slide…"
+        className="flex-1 rounded-lg border border-line-strong bg-surface-2 px-3 py-1.5 text-sm text-ink outline-none placeholder:text-faint focus:border-ink/50"
+      />
+      <button
+        onClick={go}
+        disabled={!value}
+        className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-primary-hover disabled:opacity-40"
+      >
+        Go
+      </button>
+    </div>
   );
 }

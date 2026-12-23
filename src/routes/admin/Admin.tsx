@@ -10,6 +10,7 @@ import { PresenterList } from './PresenterList';
 import { ExaminerList } from './ExaminerList';
 import { CriteriaList } from './CriteriaList';
 import { LiveControl } from './LiveControl';
+import { bumpPage, setSlidePage } from '../../lib/slides';
 
 type Tab = 'presenters' | 'examiners' | 'criteria' | 'control';
 
@@ -49,7 +50,24 @@ export function Admin() {
       const presenter = pid ? presenters[pid] : undefined;
       const stats = averageFor(presenter, examiners);
       const canReveal = screen === 'scoring' && phase === 'presenting' && stats.total > 0 && stats.submitted === stats.total;
-
+// Slide navigation — only during slides
+if (screen === 'slides') {
+  if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+    e.preventDefault();
+    bumpPage(1).catch(console.error);
+    return;
+  }
+  if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+    e.preventDefault();
+    bumpPage(-1).catch(console.error);
+    return;
+  }
+  if (e.key === 'Home') {
+    e.preventDefault();
+    setSlidePage(1).catch(console.error);
+    return;
+  }
+}
       if (e.key === ' ') {
         if (screen === 'slides') { e.preventDefault(); startScoring().catch(console.error); return; }
         if (canReveal) { e.preventDefault(); revealScores().catch(console.error); return; }
@@ -68,8 +86,16 @@ export function Admin() {
         <div>
           <h1 className="text-lg font-semibold text-ink">{meta?.eventName ?? 'Live Score'}</h1>
           <p className="mt-0.5 text-xs text-faint">
-            <Kbd>Space</Kbd> advance · <Kbd>R</Kbd> reveal · <Kbd>N</Kbd> next · <Kbd>1</Kbd>–<Kbd>4</Kbd> tabs
-          </p>
+  {session?.screen === 'slides' ? (
+    <>
+      <Kbd>←</Kbd>/<Kbd>→</Kbd> slides · <Kbd>Space</Kbd> start scoring · <Kbd>1</Kbd>–<Kbd>4</Kbd> tabs
+    </>
+  ) : (
+    <>
+      <Kbd>Space</Kbd> advance · <Kbd>R</Kbd> reveal · <Kbd>N</Kbd> next · <Kbd>1</Kbd>–<Kbd>4</Kbd> tabs
+    </>
+  )}
+</p>
         </div>
         <div className="flex items-center gap-2">
           <button onClick={handleExport} className="rounded-lg border border-line-strong px-3 py-1.5 text-xs text-muted transition-colors hover:border-ink/40 hover:text-ink">Export CSV</button>
