@@ -82,35 +82,39 @@ if (screen === 'slides') {
 
   return (
     <div className="flex h-full flex-col bg-page text-ink">
-      <header className="flex items-center justify-between border-b border-line bg-surface px-6 py-4">
-        <div>
-          <h1 className="text-lg font-semibold text-ink">{meta?.eventName ?? 'Live Score'}</h1>
-          <p className="mt-0.5 text-xs text-faint">
-  {session?.screen === 'slides' ? (
-    <>
-      <Kbd>←</Kbd>/<Kbd>→</Kbd> slides · <Kbd>Space</Kbd> start scoring · <Kbd>1</Kbd>–<Kbd>4</Kbd> tabs
-    </>
-  ) : (
-    <>
+      <header className="flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 sm:px-6 sm:py-4">
+  <div className="min-w-0">
+    <h1 className="text-base font-semibold text-ink sm:text-lg break-words">
+      {meta?.eventName ?? 'Live Score'}
+    </h1>
+    <p className="mt-0.5 hidden text-xs text-faint sm:block">
       <Kbd>Space</Kbd> advance · <Kbd>R</Kbd> reveal · <Kbd>N</Kbd> next · <Kbd>1</Kbd>–<Kbd>4</Kbd> tabs
-    </>
-  )}
-</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button onClick={handleExport} className="rounded-lg border border-line-strong px-3 py-1.5 text-xs text-muted transition-colors hover:border-ink/40 hover:text-ink">Export CSV</button>
-          <button onClick={signOutAll} className="rounded-lg border border-line-strong px-3 py-1.5 text-xs text-muted transition-colors hover:border-ink/40 hover:text-ink">Sign out</button>
-        </div>
-      </header>
+    </p>
+  </div>
+  <div className="flex shrink-0 items-center gap-2">
+    <button
+      onClick={handleExport}
+      className="whitespace-nowrap rounded-lg border border-line-strong px-2.5 py-1.5 text-xs text-muted transition-colors hover:border-ink/40 hover:text-ink sm:px-3"
+    >
+      Export CSV
+    </button>
+    <button
+      onClick={signOutAll}
+      className="whitespace-nowrap rounded-lg border border-line-strong px-2.5 py-1.5 text-xs text-muted transition-colors hover:border-ink/40 hover:text-ink sm:px-3"
+    >
+      Sign out
+    </button>
+  </div>
+</header>
 
-      <nav className="flex gap-1 border-b border-line bg-surface px-6">
+      <nav className="flex gap-1 overflow-x-auto border-b border-line bg-surface px-2 sm:px-6">
         <TabButton active={tab === 'presenters'} onClick={() => setTab('presenters')}>Presenters</TabButton>
         <TabButton active={tab === 'examiners'} onClick={() => setTab('examiners')}>Examiners</TabButton>
         <TabButton active={tab === 'criteria'} onClick={() => setTab('criteria')}>Criteria</TabButton>
         <TabButton active={tab === 'control'} onClick={() => setTab('control')}>Live Control</TabButton>
       </nav>
 
-      <main className="flex-1 overflow-auto p-6">
+      <main className="flex-1 overflow-auto p-4 sm:p-6">
         {tab === 'presenters' && <PresenterList />}
         {tab === 'examiners' && <ExaminerList />}
         {tab === 'criteria' && <CriteriaList />}
@@ -124,9 +128,9 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
   return (
     <button
       onClick={onClick}
-      className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
-        active ? 'border-ink text-ink' : 'border-transparent text-muted hover:text-ink'
-      }`}
+      className={`-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition-colors sm:px-4 ${
+  active ? 'border-ink text-ink' : 'border-transparent text-muted hover:text-ink'
+}`}
     >
       {children}
     </button>
