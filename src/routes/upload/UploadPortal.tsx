@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRoster, useMeta } from '../../lib/hooks';
 import { ensureExaminerAuth } from '../../lib/auth';
-import { uploadSlides, MAX_RAW_MB } from '../../lib/slidesUpload';
+import { submitPresenterLinks } from '../../lib/presenters';
+import { parseProductLinks } from '../../lib/productLinks';
+import type { RosterEntry } from '../../lib/types';
 
-type Filter = 'all' | 'waiting' | 'uploaded';
+type Filter = 'all' | 'waiting' | 'submitted';
 
 export function UploadPortal() {
   const roster = useRoster();
@@ -28,14 +30,14 @@ export function UploadPortal() {
     [roster]
   );
 
-  const uploadedCount = entries.filter(([, r]) => r.hasSlides).length;
+  const submittedCount = entries.filter(([, r]) => !!r.presentationLink).length;
   const totalCount = entries.length;
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return entries.filter(([, r]) => {
-      if (filter === 'uploaded' && !r.hasSlides) return false;
-      if (filter === 'waiting' && r.hasSlides) return false;
+      if (filter === 'submitted' && !r.presentationLink) return false;
+      if (filter === 'waiting' && r.presentationLink) return false;
       if (!q) return true;
       return (
         r.name?.toLowerCase().includes(q) ||
@@ -54,18 +56,20 @@ export function UploadPortal() {
           {meta?.eventName ?? 'Live Score'}
         </h1>
         <p className="mt-0.5 text-xs text-muted">
-          Upload presentation slides (PDF, max {MAX_RAW_MB} MB)
+          Submit presentation link and final product links
         </p>
         <div className="mt-3 flex items-center gap-3 text-xs text-muted">
           <span>
-            <span className="font-semibold text-ink">{uploadedCount}</span> of{' '}
-            {totalCount} uploaded
+            <span className="font-semibold text-ink">{submittedCount}</span> of{' '}
+            {totalCount} submitted
           </span>
           <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
             <div
               className="h-full rounded-full bg-success transition-all"
               style={{
-                width: totalCount ? `${(uploadedCount / totalCount) * 100}%` : '0%',
+                width: totalCount
+                  ? `${(submittedCount / totalCount) * 100}%`
+                  : '0%',
               }}
             />
           </div>
@@ -84,7 +88,7 @@ export function UploadPortal() {
               className="flex-1 rounded-lg border border-line-strong bg-surface-2 px-3 py-2 text-sm text-ink outline-none placeholder:text-faint focus:border-ink/50"
             />
             <div className="flex gap-1 rounded-lg border border-line bg-surface p-1">
-              {(['all', 'waiting', 'uploaded'] as Filter[]).map((f) => (
+              {(['all', 'waiting', 'submitted'] as Filter[]).map((f) => (
                 <button
                   key={f}
                   onClick={() => setFilter(f)}
@@ -102,7 +106,8 @@ export function UploadPortal() {
 
           {entries.length === 0 && (
             <p className="py-12 text-center text-sm text-faint">
-              No presenters added yet. Ask the admin to add your name/group first.
+              No presenters added yet. Ask the admin to add your name/group
+              first.
             </p>
           )}
 
@@ -121,7 +126,7 @@ export function UploadPortal() {
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium text-ink break-words">
+                      <span className="break-words font-medium text-ink">
                         {r.name}
                       </span>
                       {r.type && (
@@ -140,9 +145,9 @@ export function UploadPortal() {
                     )}
                   </div>
                   <div className="shrink-0 text-right">
-                    {r.hasSlides ? (
+                    {r.presentationLink ? (
                       <span className="rounded-full bg-success/15 px-2.5 py-1 text-xs font-medium text-success">
-                        ✓ Uploaded {r.slidesSizeMB ? `${r.slidesSizeMB} MB` : ''}
+                        ✓ Link submitted
                       </span>
                     ) : (
                       <span className="rounded-full bg-surface-2 px-2.5 py-1 text-xs text-muted">
@@ -168,36 +173,68 @@ export function UploadPortal() {
   );
 }
 
+function isProbablyUrl(line: string): boolean {
+  const t = line.trim();
+  return /^https?:\/\//i.test(t) || t.startsWith('data:image/');
+}
+
 function UploadDialog({
   pid,
   entry,
   onClose,
 }: {
   pid: string;
-  entry: {
-    name: string;
-    class: string;
-    type?: string;
-    members?: string[];
-    hasSlides?: boolean;
-    slidesSizeMB?: number;
-  };
+  entry: RosterEntry;
   onClose: () => void;
 }) {
-  const [file, setFile] = useState<File | null>(null);
+  const [presentationLink, setPresentationLink] = useState(
+    entry.presentationLink ?? ''
+  );
+  const [productLinks, setProductLinks] = useState(entry.productLinks ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
-  async function handleUpload() {
-    if (!file) return;
+  const presentationItems = useMemo(
+    () => parseProductLinks(presentationLink),
+    [presentationLink]
+  );
+  const productItems = useMemo(
+    () => parseProductLinks(productLinks),
+    [productLinks]
+  );
+
+  async function handleSave() {
     setError(null);
+    const pLines = presentationLink
+      .split(/[\n,]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    if (pLines.length === 0) {
+      setError('Presentation link is required.');
+      return;
+    }
+    if (pLines.some((l) => !isProbablyUrl(l))) {
+      setError('Every presentation link must start with http:// or https://');
+      return;
+    }
+
+    const prodLines = productLinks
+      .split(/[\n,]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (prodLines.some((l) => !isProbablyUrl(l))) {
+      setError('Every final product link must start with http:// or https://');
+      return;
+    }
+
     setBusy(true);
     try {
-      await uploadSlides(pid, file);
+      await submitPresenterLinks(pid, presentationLink, productLinks);
       setSuccess(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Upload failed');
+      setError(err instanceof Error ? err.message : 'Save failed');
     } finally {
       setBusy(false);
     }
@@ -205,15 +242,19 @@ function UploadDialog({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-      <div className="w-full max-w-md space-y-4 rounded-xl border border-line bg-surface p-5 shadow-2xl">
+      <div className="w-full max-w-lg space-y-4 rounded-xl border border-line bg-surface p-5 shadow-2xl">
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-xs uppercase tracking-wide text-faint">
-              Uploading for
+              Submitting links for
             </p>
-            <h2 className="mt-0.5 text-lg font-semibold text-ink">{entry.name}</h2>
+            <h2 className="mt-0.5 text-lg font-semibold text-ink">
+              {entry.name}
+            </h2>
             {entry.members && entry.members.length > 0 && (
-              <p className="mt-0.5 text-xs text-muted">{entry.members.join(' · ')}</p>
+              <p className="mt-0.5 text-xs text-muted">
+                {entry.members.join(' · ')}
+              </p>
             )}
             {entry.class && (
               <p className="mt-0.5 text-xs text-faint">{entry.class}</p>
@@ -229,9 +270,9 @@ function UploadDialog({
 
         {success ? (
           <div className="rounded-lg bg-success/15 p-4 text-center">
-            <p className="font-semibold text-success">Upload complete ✓</p>
+            <p className="font-semibold text-success">Links saved ✓</p>
             <p className="mt-1 text-xs text-success/80">
-              Your slides are ready for the presentation.
+              Your presentation and product links are ready.
             </p>
             <button
               onClick={onClose}
@@ -242,32 +283,57 @@ function UploadDialog({
           </div>
         ) : (
           <>
-            {entry.hasSlides && (
-              <p className="rounded-lg bg-warn/15 px-3 py-2 text-xs text-warn">
-                Already uploaded ({entry.slidesSizeMB ?? '?'} MB). Selecting a new file will replace it.
-              </p>
-            )}
-
-            <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-line-strong bg-surface-2 p-6 text-center transition-colors hover:border-ink/40">
-              <span className="text-sm font-medium text-ink">
-                {file ? file.name : 'Tap to choose PDF'}
-              </span>
-              <span className="mt-1 text-xs text-muted">
-                {file
-                  ? `${(file.size / (1024 * 1024)).toFixed(1)} MB`
-                  : `PDF only, max ${MAX_RAW_MB} MB`}
-              </span>
-              <input
-                type="file"
-                accept="application/pdf"
-                className="hidden"
-                onChange={(e) => {
-                  setFile(e.target.files?.[0] ?? null);
-                  setError(null);
-                  e.target.value = '';
-                }}
+            <div>
+              <label className="mb-1 block text-sm text-muted">
+                Presentation link <span className="text-danger">*</span>
+              </label>
+              <textarea
+                value={presentationLink}
+                onChange={(e) => setPresentationLink(e.target.value)}
+                rows={3}
+                placeholder={
+                  'Canva / Google Slides / Drive / YouTube / direct image URLs\nOne per line (for multi-image slides)'
+                }
+                className="w-full rounded-lg border border-line-strong bg-surface-2 px-3 py-2 text-sm text-ink outline-none placeholder:text-faint focus:border-ink/50"
               />
-            </label>
+              {presentationLink.trim() && (
+                <p className="mt-1 text-xs text-muted">
+                  Detected:{' '}
+                  {presentationItems.length === 0
+                    ? 'none'
+                    : presentationItems.map((i) => i.kind).join(', ')}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label className="mb-1 block text-sm text-muted">
+                Final product links (optional)
+              </label>
+              <textarea
+                value={productLinks}
+                onChange={(e) => setProductLinks(e.target.value)}
+                rows={3}
+                placeholder={
+                  'Drive folder, GitHub repo, live demo, YouTube demo, image URLs\nOne per line or comma separated'
+                }
+                className="w-full rounded-lg border border-line-strong bg-surface-2 px-3 py-2 text-sm text-ink outline-none placeholder:text-faint focus:border-ink/50"
+              />
+              {productLinks.trim() && (
+                <p className="mt-1 text-xs text-muted">
+                  Detected:{' '}
+                  {productItems.length === 0
+                    ? 'none'
+                    : productItems.map((i) => i.kind).join(', ')}
+                </p>
+              )}
+            </div>
+
+            <p className="rounded-lg bg-surface-2 px-3 py-2 text-xs text-muted">
+              Use Canva, Google Slides, Google Drive, YouTube, or direct
+              image/video URLs. Some websites block embedding — if that happens,
+              use one of the supported hosts above.
+            </p>
 
             {error && (
               <p className="rounded-lg bg-danger/15 px-3 py-2 text-sm text-danger">
@@ -284,11 +350,11 @@ function UploadDialog({
                 Cancel
               </button>
               <button
-                onClick={handleUpload}
-                disabled={!file || busy}
+                onClick={handleSave}
+                disabled={busy}
                 className="rounded-lg bg-primary px-4 py-1.5 text-sm font-medium text-white hover:bg-primary-hover disabled:opacity-40"
               >
-                {busy ? 'Uploading…' : 'Upload slides'}
+                {busy ? 'Saving…' : 'Save links'}
               </button>
             </div>
           </>

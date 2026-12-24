@@ -1,8 +1,8 @@
 import { get, push, ref, update } from 'firebase/database';
 import { db } from './firebase';
-import type { Presenter, Result } from './types';
+import type { Presenter, Result, RosterEntry } from './types';
 
-function rosterEntryFromPresenter(p: Presenter, orderOverride?: number) {
+function rosterEntryFromPresenter(p: Presenter, orderOverride?: number): RosterEntry {
   return {
     name: p.name,
     class: p.class,
@@ -10,13 +10,9 @@ function rosterEntryFromPresenter(p: Presenter, orderOverride?: number) {
     type: p.type,
     members: p.members ?? [],
     title: p.title ?? '',
+    presentationLink: p.presentationLink ?? '',
     productLinks: p.productLinks ?? '',
-    hasSlides: p.hasSlides || p.slidesData ? true : null,
-    slidesSizeMB:
-      p.slidesSizeMB ??
-      (p.slidesData
-        ? Math.round(((p.slidesData.length * 0.75) / (1024 * 1024)) * 10) / 10
-        : null),
+    linksSubmittedAt: p.linksSubmittedAt ?? 0,
   };
 }
 
@@ -28,7 +24,7 @@ export async function addPresenter(data: Omit<Presenter, 'order'>) {
 
   const newRef = push(ref(db, 'presenters'));
   const pid = newRef.key!;
-  const full = { ...data, order };
+  const full: Presenter = { ...data, order };
 
   await update(ref(db), {
     [`presenters/${pid}`]: full,
@@ -47,16 +43,21 @@ export async function removePresenter(pid: string) {
 
 export async function updatePresenter(pid: string, patch: Partial<Presenter>) {
   const updates: Record<string, unknown> = {};
+  const rosterKeys = new Set([
+    'name',
+    'class',
+    'order',
+    'type',
+    'title',
+    'productLinks',
+    'presentationLink',
+    'linksSubmittedAt',
+  ]);
+
   for (const [k, v] of Object.entries(patch)) {
+    if (v === undefined) continue;
     updates[`presenters/${pid}/${k}`] = v;
-    if (
-      k === 'name' ||
-      k === 'class' ||
-      k === 'order' ||
-      k === 'type' ||
-      k === 'title' ||
-      k === 'productLinks'
-    ) {
+    if (rosterKeys.has(k)) {
       updates[`roster/${pid}/${k}`] = v;
     }
     if (k === 'members') {
@@ -88,7 +89,7 @@ export async function addPresentersBulk(items: Array<Omit<Presenter, 'order'>>) 
     maxOrder += 1;
     const newRef = push(ref(db, 'presenters'));
     const pid = newRef.key!;
-    const full = { ...data, order: maxOrder };
+    const full: Presenter = { ...data, order: maxOrder };
     updates[`presenters/${pid}`] = full;
     updates[`roster/${pid}`] = rosterEntryFromPresenter(full);
     count += 1;
@@ -119,6 +120,7 @@ export async function deleteAllPresenters(): Promise<number> {
   for (const pid of pids) {
     updates[`presenters/${pid}`] = null;
     updates[`roster/${pid}`] = null;
+    updates[`slideFiles/${pid}`] = null;
     if (results[pid]) updates[`results/${pid}`] = null;
   }
 
@@ -136,4 +138,61 @@ export async function deleteAllPresenters(): Promise<number> {
 
   await update(ref(db), updates);
   return pids.size;
+}
+
+/**
+ * Student upload portal writes here (anonymous auth allowed by rules).
+ * Only touches link fields — no PDF/base64 writes.
+ */
+export async function submitPresenterLinks(
+  pid: string,
+  presentationLink: string,
+  productLinks: string
+) {
+  const now = Date.now();
+  const pres = presentationLink.trim();
+  const prod = productLinks.trim();
+
+  await update(ref(db), {
+    [`presenters/${pid}/presentationLink`]: pres,
+    [`presenters/${pid}/productLinks`]: prod,
+    [`presenters/${pid}/linksSubmittedAt`]: now,
+    [`roster/${pid}/presentationLink`]: pres,
+    [`roster/${pid}/productLinks`]: prod,
+    [`roster/${pid}/linksSubmittedAt`]: now,
+  });
+}
+
+/**
+ * Admin cleanup: removes old PDF chunks and legacy slidesData fields,
+ * freeing Realtime Database quota. Links are untouched.
+ */
+export async function cleanupLegacySlides(): Promise<number> {
+  const [presentersSnap, rosterSnap] = await Promise.all([
+    get(ref(db, 'presenters')),
+    get(ref(db, 'roster')),
+  ]);
+  const presenters = (presentersSnap.val() ?? {}) as Record<string, Presenter>;
+  const roster = (rosterSnap.val() ?? {}) as Record<string, RosterEntry>;
+
+  const updates: Record<string, unknown> = {
+    slideFiles: null,
+  };
+
+  for (const pid of Object.keys(presenters)) {
+    updates[`presenters/${pid}/slidesData`] = null;
+    updates[`presenters/${pid}/slidesTotal`] = null;
+    updates[`presenters/${pid}/hasSlides`] = null;
+    updates[`presenters/${pid}/slidesSizeMB`] = null;
+    updates[`presenters/${pid}/slidesChunkCount`] = null;
+  }
+
+  for (const pid of Object.keys(roster)) {
+    updates[`roster/${pid}/hasSlides`] = null;
+    updates[`roster/${pid}/slidesSizeMB`] = null;
+    updates[`roster/${pid}/slidesUploadedAt`] = null;
+  }
+
+  await update(ref(db), updates);
+  return Object.keys(presenters).length;
 }

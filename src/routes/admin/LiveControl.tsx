@@ -17,7 +17,7 @@ import {
   toggleSlides,
 } from '../../lib/session';
 import { averageFor, purgeAllScores, getPurgePreview } from '../../lib/scoring';
-import { updatePresenter } from '../../lib/presenters';
+import { updatePresenter, cleanupLegacySlides } from '../../lib/presenters';
 import { AdminScoresPanel } from './AdminScoresPanel';
 import { bumpPage, setSlidePage } from '../../lib/slides';
 
@@ -44,26 +44,32 @@ export function LiveControl() {
   async function handlePurge() {
     setError(null);
     const preview = await getPurgePreview();
-
     if (preview.scoreCount === 0 && preview.resultCount === 0) {
       setError('Nothing to purge — no scores or results exist.');
       return;
     }
-
     if (
       !confirm(
         `Delete ${preview.scoreCount} score(s) and ${preview.resultCount} revealed result(s)?\n\nThis cannot be undone.`
       )
     )
       return;
-
     const typed = prompt('Type PURGE to confirm:');
     if (typed !== 'PURGE') {
       setError('Purge cancelled — confirmation text did not match.');
       return;
     }
-
     await run('purge', purgeAllScores);
+  }
+
+  async function handleCleanupPdfs() {
+    if (
+      !confirm(
+        'Delete old PDF data (slideFiles and legacy slidesData)? This frees Realtime Database quota. Presenters, links, and scores stay.'
+      )
+    )
+      return;
+    await run('cleanup', cleanupLegacySlides);
   }
 
   const screen = session?.screen ?? 'idle';
@@ -73,7 +79,6 @@ export function LiveControl() {
 
   return (
     <div className="space-y-6">
-      {/* Event title — global, appears above everything on the scoring screen */}
       <div className="rounded-xl border border-line bg-surface p-5">
         <h3 className="text-sm font-semibold text-ink">Event title</h3>
         <p className="mt-1 text-xs text-muted">
@@ -84,7 +89,6 @@ export function LiveControl() {
         </div>
       </div>
 
-      {/* Current state */}
       <div className="rounded-xl border border-line bg-surface p-5">
         <h3 className="text-sm font-semibold text-ink">Current state</h3>
         <div className="mt-3 space-y-1.5 text-sm text-ink/85">
@@ -116,35 +120,48 @@ export function LiveControl() {
         </div>
       </div>
 
-      {/* Presentation title — per-presenter */}
       {pid && presenter && (
-        <div className="rounded-xl border border-line bg-surface p-5">
-          <h3 className="text-sm font-semibold text-ink">Presentation title</h3>
-          <p className="mt-1 text-xs text-muted">
-            Shown under the presenter name on the scoring screen.
-          </p>
-          <div className="mt-3">
-            <TitleEditor pid={pid} title={presenter.title} />
+        <>
+          <div className="rounded-xl border border-line bg-surface p-5">
+            <h3 className="text-sm font-semibold text-ink">Presentation title</h3>
+            <p className="mt-1 text-xs text-muted">
+              Shown under the presenter name on the scoring screen.
+            </p>
+            <div className="mt-3">
+              <TitleEditor pid={pid} title={presenter.title} />
+            </div>
           </div>
-        </div>
+
+          <div className="rounded-xl border border-line bg-surface p-5">
+            <h3 className="text-sm font-semibold text-ink">Presentation link</h3>
+            <p className="mt-1 text-xs text-muted">
+              Canva / Google Slides / Drive / YouTube / image URLs. One per line
+              for multi-image slides.
+            </p>
+            <div className="mt-3">
+              <PresentationLinkEditor
+                pid={pid}
+                link={presenter.presentationLink}
+              />
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-line bg-surface p-5">
+            <h3 className="text-sm font-semibold text-ink">Final product links</h3>
+            <p className="mt-1 text-xs text-muted">
+              Shown as “View final product” on the judge screen. Supports YouTube,
+              direct images/videos, Google Drive, and Canva links.
+            </p>
+            <div className="mt-3">
+              <ProductLinksEditor pid={pid} links={presenter.productLinks} />
+            </div>
+          </div>
+        </>
       )}
-      {pid && presenter && (
-  <div className="rounded-xl border border-line bg-surface p-5">
-    <h3 className="text-sm font-semibold text-ink">Final product links</h3>
-    <p className="mt-1 text-xs text-muted">
-      Shown as “View final product” button on the judge screen. Supports YouTube,
-      direct images/videos, Google Drive, and Canva links.
-    </p>
-    <div className="mt-3">
-      <ProductLinksEditor pid={pid} links={presenter.productLinks} />
-    </div>
-  </div>
-)}
-            {/* Controls */}
+
       <div className="space-y-3 rounded-xl border border-line bg-surface p-5">
         <h3 className="text-sm font-semibold text-ink">Controls</h3>
 
-        {/* Start + slide toggle: always visible, disabled when not applicable */}
         <div className="grid grid-cols-2 gap-2">
           <button
             onClick={() => run('startNext', () => startNextPresentation())}
@@ -156,7 +173,9 @@ export function LiveControl() {
 
           <button
             onClick={() => run('toggle', toggleSlides)}
-            disabled={(screen !== 'standby' && screen !== 'slides') || busy !== null}
+            disabled={
+              (screen !== 'standby' && screen !== 'slides') || busy !== null
+            }
             className="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink transition-colors hover:border-ink/40 disabled:opacity-40"
           >
             {busy === 'toggle'
@@ -169,42 +188,47 @@ export function LiveControl() {
 
         {screen === 'idle' && (
           <p className="text-sm text-faint">
-            Pick a presenter on the <strong className="text-ink">Presenters</strong> tab,
-            or press Start next.
+            Pick a presenter on the{' '}
+            <strong className="text-ink">Presenters</strong> tab, or press Start
+            next.
           </p>
         )}
 
         {(screen === 'standby' || screen === 'slides') && (
           <>
-            {screen === 'slides' && slides && (
-              <div className="space-y-2 rounded-lg border border-line bg-surface-2 p-3">
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-muted">Slide control</span>
-                  <span className="font-mono font-semibold text-ink">
-                    {slides.page} / {slides.total || '—'}
-                  </span>
-                </div>
+            {screen === 'slides' &&
+              slides &&
+              (slides.total > 1 || slides.page > 1) && (
+                <div className="space-y-2 rounded-lg border border-line bg-surface-2 p-3">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted">Slide control</span>
+                    <span className="font-mono font-semibold text-ink">
+                      {slides.page} / {slides.total || '—'}
+                    </span>
+                  </div>
 
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    onClick={() => bumpPage(-1).catch(console.error)}
-                    disabled={slides.page <= 1}
-                    className="rounded-lg border border-line-strong px-3 py-2 text-sm text-ink transition-colors hover:bg-ink/5 disabled:opacity-40"
-                  >
-                    ← Previous
-                  </button>
-                  <button
-                    onClick={() => bumpPage(1).catch(console.error)}
-                    disabled={slides.total > 0 && slides.page >= slides.total}
-                    className="rounded-lg border border-line-strong px-3 py-2 text-sm text-ink transition-colors hover:bg-ink/5 disabled:opacity-40"
-                  >
-                    Next →
-                  </button>
-                </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      onClick={() => bumpPage(-1).catch(console.error)}
+                      disabled={slides.page <= 1}
+                      className="rounded-lg border border-line-strong px-3 py-2 text-sm text-ink transition-colors hover:bg-ink/5 disabled:opacity-40"
+                    >
+                      ← Previous
+                    </button>
+                    <button
+                      onClick={() => bumpPage(1).catch(console.error)}
+                      disabled={
+                        slides.total > 0 && slides.page >= slides.total
+                      }
+                      className="rounded-lg border border-line-strong px-3 py-2 text-sm text-ink transition-colors hover:bg-ink/5 disabled:opacity-40"
+                    >
+                      Next →
+                    </button>
+                  </div>
 
-                <SlideJump total={slides.total} />
-              </div>
-            )}
+                  <SlideJump total={slides.total} />
+                </div>
+              )}
 
             <button
               onClick={() => run('scoring', startScoring)}
@@ -266,23 +290,31 @@ export function LiveControl() {
           </button>
         )}
       </div>
-      {/* Admin score entry */}
+
       {screen === 'scoring' && <AdminScoresPanel />}
 
-      {/* Danger zone */}
       <div className="space-y-3 rounded-xl border border-danger/40 bg-danger/15 p-5">
         <h3 className="text-sm font-semibold text-danger">Danger zone</h3>
         <p className="text-xs text-danger/85">
-          Deletes all examiner scores and revealed results. Presenters, examiners,
-          and slides stay.
+          Purge removes all scores and revealed results. Cleanup removes old PDF
+          storage. Presenters, links, examiners, and criteria stay.
         </p>
-        <button
-          onClick={handlePurge}
-          disabled={busy === 'purge'}
-          className="w-full rounded-lg border border-danger bg-surface px-4 py-2 text-sm font-medium text-danger transition-colors hover:bg-danger/25 disabled:opacity-50"
-        >
-          {busy === 'purge' ? 'Purging…' : 'Purge all scores'}
-        </button>
+        <div className="space-y-2">
+          <button
+            onClick={handleCleanupPdfs}
+            disabled={busy === 'cleanup'}
+            className="w-full rounded-lg border border-danger bg-surface px-4 py-2 text-sm font-medium text-danger transition-colors hover:bg-danger/25 disabled:opacity-50"
+          >
+            {busy === 'cleanup' ? 'Cleaning…' : 'Clean up old PDFs'}
+          </button>
+          <button
+            onClick={handlePurge}
+            disabled={busy === 'purge'}
+            className="w-full rounded-lg border border-danger bg-surface px-4 py-2 text-sm font-medium text-danger transition-colors hover:bg-danger/25 disabled:opacity-50"
+          >
+            {busy === 'purge' ? 'Purging…' : 'Purge all scores'}
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -294,7 +326,6 @@ export function LiveControl() {
   );
 }
 
-// ---- Per-presenter title editor ----
 function TitleEditor({ pid, title }: { pid: string; title?: string }) {
   const [value, setValue] = useState(title ?? '');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -325,7 +356,80 @@ function TitleEditor({ pid, title }: { pid: string; title?: string }) {
   );
 }
 
-// ---- Global event title editor ----
+function PresentationLinkEditor({
+  pid,
+  link,
+}: {
+  pid: string;
+  link?: string;
+}) {
+  const [value, setValue] = useState(link ?? '');
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (document.activeElement === inputRef.current) return;
+    setValue(link ?? '');
+  }, [pid, link]);
+
+  async function save() {
+    const trimmed = value.trim();
+    if (trimmed === (link ?? '').trim()) return;
+    await updatePresenter(pid, { presentationLink: trimmed }).catch(
+      console.error
+    );
+  }
+
+  return (
+    <textarea
+      ref={inputRef}
+      value={value}
+      onChange={(e) => setValue(e.target.value)}
+      onBlur={save}
+      rows={2}
+      placeholder={
+        'https://www.canva.com/design/.../view\nor Google Slides / Drive / YouTube / image URLs'
+      }
+      className="w-full rounded-lg border border-line-strong bg-surface-2 px-3 py-2 text-xs text-ink outline-none placeholder:text-faint focus:border-ink/50"
+    />
+  );
+}
+
+function ProductLinksEditor({
+  pid,
+  links,
+}: {
+  pid: string;
+  links?: string;
+}) {
+  const [value, setValue] = useState(links ?? '');
+  const ref = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (document.activeElement === ref.current) return;
+    setValue(links ?? '');
+  }, [pid, links]);
+
+  async function save() {
+    const trimmed = value.trim();
+    if (trimmed === (links ?? '').trim()) return;
+    await updatePresenter(pid, { productLinks: trimmed }).catch(console.error);
+  }
+
+  return (
+    <textarea
+      ref={ref}
+      value={value}
+      onChange={(e) => setValue(e.target.value)}
+      onBlur={save}
+      rows={3}
+      placeholder={
+        'One URL per line or comma separated:\nhttps://youtu.be/xxxx\nhttps://drive.google.com/file/d/xxxx/view\nhttps://example.com/img1.jpg'
+      }
+      className="w-full rounded-lg border border-line-strong bg-surface-2 px-3 py-2 text-xs text-ink outline-none placeholder:text-faint focus:border-ink/50"
+    />
+  );
+}
+
 function EventTitleEditor() {
   const meta = useMeta();
   const [value, setValue] = useState(meta?.eventName ?? '');
@@ -358,7 +462,6 @@ function EventTitleEditor() {
   );
 }
 
-// ---- Slide jump input ----
 function SlideJump({ total }: { total: number }) {
   const [value, setValue] = useState('');
   const max = total || 1;
@@ -394,34 +497,5 @@ function SlideJump({ total }: { total: number }) {
         Go
       </button>
     </div>
-  );
-}
-function ProductLinksEditor({ pid, links }: { pid: string; links?: string }) {
-  const [value, setValue] = useState(links ?? '');
-  const ref = useRef<HTMLTextAreaElement>(null);
-
-  useEffect(() => {
-    if (document.activeElement === ref.current) return;
-    setValue(links ?? '');
-  }, [pid, links]);
-
-  async function save() {
-    const trimmed = value.trim();
-    if (trimmed === (links ?? '').trim()) return;
-    await updatePresenter(pid, { productLinks: trimmed }).catch(console.error);
-  }
-
-  return (
-    <textarea
-      ref={ref}
-      value={value}
-      onChange={(e) => setValue(e.target.value)}
-      onBlur={save}
-      rows={3}
-      placeholder={
-        'One URL per line or comma separated:\nhttps://youtu.be/xxxx\nhttps://drive.google.com/file/d/xxxx/view\nhttps://example.com/img1.jpg'
-      }
-      className="w-full rounded-lg border border-line-strong bg-surface-2 px-3 py-2 text-xs text-ink outline-none placeholder:text-faint focus:border-ink/50"
-    />
   );
 }

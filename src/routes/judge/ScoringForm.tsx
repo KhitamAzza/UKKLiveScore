@@ -3,18 +3,16 @@ import {
   useCriteria,
   useSession,
   useMyScore,
-  usePresenters,
   useRoster,
 } from '../../lib/hooks';
 import { submitScore } from '../../lib/scoring';
 import { criteriaTotal } from '../../lib/Criteria';
-import { parseProductLinks } from '../../lib/productlinks';
+import { parseProductLinks } from '../../lib/productLinks';
 import { ProductModal } from '../../components/ProductModal';
 
 export function ScoringForm({ code, name }: { code: string; name: string }) {
   const session = useSession();
   const criteria = useCriteria();
-  const presenters = usePresenters();
   const roster = useRoster();
   const [inputs, setInputs] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -23,25 +21,19 @@ export function ScoringForm({ code, name }: { code: string; name: string }) {
 
   const activePid = session?.currentPresenterId ?? null;
   const scoringPid = session?.screen === 'scoring' ? activePid : null;
-
   const rosterEntry = activePid ? roster[activePid] : undefined;
-  const presenter = activePid ? presenters[activePid] : undefined;
 
   const presenterName =
-    rosterEntry?.name ??
-    presenter?.name ??
-    session?.currentPresenterName ??
-    'Presenter';
-  const presenterTitle = rosterEntry?.title || presenter?.title;
-  const presenterMembers = rosterEntry?.members ?? presenter?.members ?? [];
+    rosterEntry?.name ?? session?.currentPresenterName ?? 'Presenter';
+  const presenterTitle = rosterEntry?.title;
+  const presenterMembers = rosterEntry?.members ?? [];
 
   const productUrls = useMemo(
-    () => parseProductLinks(rosterEntry?.productLinks || presenter?.productLinks),
-    [rosterEntry?.productLinks, presenter?.productLinks]
+    () => parseProductLinks(rosterEntry?.productLinks),
+    [rosterEntry?.productLinks]
   );
 
   const myScore = useMyScore(scoringPid, code);
-
   const revealed = session?.scoringPhase === 'revealed';
   const submitted = !!myScore;
   const canEdit = !revealed && (submitted ? !!session?.allowScoreEdits : true);
@@ -84,7 +76,6 @@ export function ScoringForm({ code, name }: { code: string; name: string }) {
       </button>
     ) : null;
 
-  // Waiting screen — before scoring starts (idle / standby / slides)
   if (!session || session.screen !== 'scoring' || !scoringPid) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-surface p-6 text-center">
@@ -92,17 +83,17 @@ export function ScoringForm({ code, name }: { code: string; name: string }) {
         <p className="mt-1 text-xs text-faint">Code {code}</p>
 
         {activePid && (
-  <div className="mt-8 w-full max-w-sm space-y-3 rounded-xl border border-line bg-surface-2 p-4">
-    <p className="text-xs uppercase tracking-wide text-faint">
-      Now presenting
-    </p>
-    <p className="text-lg font-semibold text-ink">{presenterName}</p>
-    {presenterTitle && (
-      <p className="text-sm text-muted">{presenterTitle}</p>
-    )}
-    {productButton && <div className="pt-2">{productButton}</div>}
-  </div>
-)}
+          <div className="mt-8 w-full max-w-sm space-y-3 rounded-xl border border-line bg-surface-2 p-4">
+            <p className="text-xs uppercase tracking-wide text-faint">
+              Now presenting
+            </p>
+            <p className="text-lg font-semibold text-ink">{presenterName}</p>
+            {presenterTitle && (
+              <p className="text-sm text-muted">{presenterTitle}</p>
+            )}
+            {productButton && <div className="pt-2">{productButton}</div>}
+          </div>
+        )}
 
         <p className="mt-6 text-sm text-muted">
           Waiting for the next presentation…
@@ -121,7 +112,10 @@ export function ScoringForm({ code, name }: { code: string; name: string }) {
   const criteriaSum = criteriaTotal(criteria);
   const criteriaInvalid = criteriaList.length === 0 || criteriaSum !== 100;
   const complete = criteriaList.every((c) => (inputs[c.id] ?? '') !== '');
-  const total = criteriaList.reduce((sum, c) => sum + Number(inputs[c.id] || 0), 0);
+  const total = criteriaList.reduce(
+    (sum, c) => sum + Number(inputs[c.id] || 0),
+    0
+  );
 
   function setScore(id: string, raw: string, max: number) {
     const digits = raw.replace(/\D/g, '');
@@ -165,7 +159,6 @@ export function ScoringForm({ code, name }: { code: string; name: string }) {
     </header>
   );
 
-  // Read-only result: after reveal, or after submitting when edits are locked
   if (revealed || (submitted && !canEdit)) {
     return (
       <div className="min-h-screen bg-surface p-6">
@@ -188,10 +181,14 @@ export function ScoringForm({ code, name }: { code: string; name: string }) {
               </ul>
             </>
           ) : (
-            <p className="mt-8 text-center text-sm text-muted">No score submitted.</p>
+            <p className="mt-8 text-center text-sm text-muted">
+              No score submitted.
+            </p>
           )}
           <p className="mt-6 text-center text-xs text-faint">
-            {revealed ? 'Scores revealed' : 'Score submitted. Waiting for reveal…'}
+            {revealed
+              ? 'Scores revealed'
+              : 'Score submitted. Waiting for reveal…'}
           </p>
         </div>
 
@@ -206,19 +203,24 @@ export function ScoringForm({ code, name }: { code: string; name: string }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex min-h-screen flex-col bg-surface">
+    <form
+      onSubmit={handleSubmit}
+      className="flex min-h-screen flex-col bg-surface"
+    >
       <div className="mx-auto w-full max-w-sm flex-1 p-6">
         {header}
 
         {criteriaInvalid ? (
           <p className="mt-8 rounded-lg bg-warn/15 px-3 py-2 text-sm text-warn">
-            Criteria must add up to 100 (currently {criteriaSum}). Wait for the admin.
+            Criteria must add up to 100 (currently {criteriaSum}). Wait for the
+            admin.
           </p>
         ) : (
           <div className="mt-8 space-y-6">
             {criteriaList.map((c) => {
               const value = inputs[c.id] ?? '';
-              const percent = c.max > 0 ? (Number(value || 0) / c.max) * 100 : 0;
+              const percent =
+                c.max > 0 ? (Number(value || 0) / c.max) * 100 : 0;
               return (
                 <div key={c.id}>
                   <div className="mb-2 flex items-center justify-between gap-3">

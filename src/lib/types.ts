@@ -27,16 +27,22 @@ export interface SlidesCursor {
   updatedAt: number;
 }
 
+export interface ScoreEntry {
+  values: Record<string, number>;
+  total: number;
+  submittedAt: number;
+}
+
 export interface Criterion {
   label: string;
   max: number;
   order: number;
 }
 
-export interface ScoreEntry {
-  values: Record<string, number>;
-  total: number;
-  submittedAt: number;
+export interface CriterionAverage {
+  label: string;
+  max: number;
+  average: number;
 }
 
 export interface Presenter {
@@ -45,8 +51,16 @@ export interface Presenter {
   members: string[];
   class: string;
   order: number;
+  title?: string;
+  presentationLink?: string;
+  productLinks?: string;
+  linksSubmittedAt?: number;
+  // legacy PDF fields kept optional for cleanup compatibility
   slidesData?: string;
   slidesTotal?: number;
+  hasSlides?: boolean;
+  slidesSizeMB?: number;
+  slidesChunkCount?: number;
   scores?: Record<string, ScoreEntry>;
   donePresenting?: boolean;
 }
@@ -57,11 +71,6 @@ export interface Examiner {
   active: boolean;
   joinedBy: string | null;
   joinedAt: number | null;
-}
-export interface CriterionAverage {
-  label: string;
-  max: number;
-  average: number;
 }
 
 export interface Result {
@@ -78,32 +87,13 @@ export interface RosterEntry {
   name: string;
   class: string;
   order: number;
-}
-export interface Presenter {
-  name: string;
-  type: PresenterType;
-  members: string[];
-  class: string;
-  order: number;
-  title?: string;
-  productLinks?: string; // comma or newline separated URLs
-  slidesData?: string;
-  slidesTotal?: number;
-  hasSlides?: boolean;
-  slidesSizeMB?: number;
-  slidesChunkCount?: number;
-  scores?: Record<string, ScoreEntry>;
-  donePresenting?: boolean;
-}
-
-export interface RosterEntry {
-  name: string;
-  class: string;
-  order: number;
   type?: PresenterType;
   members?: string[];
   title?: string;
+  presentationLink?: string;
   productLinks?: string;
+  linksSubmittedAt?: number;
+  // legacy fields, cleaned up by admin cleanup
   hasSlides?: boolean;
   slidesSizeMB?: number;
   slidesUploadedAt?: number;

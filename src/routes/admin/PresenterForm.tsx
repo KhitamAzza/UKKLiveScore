@@ -7,15 +7,15 @@ export function PresenterForm({ onDone }: { onDone: () => void }) {
   const [name, setName] = useState('');
   const [className, setClassName] = useState('');
   const [membersInput, setMembersInput] = useState('');
+  const [title, setTitle] = useState('');
+  const [presentationLink, setPresentationLink] = useState('');
+  const [productLinks, setProductLinks] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [title, setTitle] = useState('');
-  const [productLinks, setProductLinks] = useState('');
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    setProductLinks('');
 
     const trimmedName = name.trim();
     if (!trimmedName) {
@@ -25,12 +25,8 @@ export function PresenterForm({ onDone }: { onDone: () => void }) {
 
     const members =
       type === 'group'
-        ? membersInput
-            .split(',')
-            .map((m) => m.trim())
-            .filter(Boolean)
+        ? membersInput.split(',').map((m) => m.trim()).filter(Boolean)
         : [];
-
     if (type === 'group' && members.length === 0) {
       setError('Add at least one member');
       return;
@@ -39,16 +35,20 @@ export function PresenterForm({ onDone }: { onDone: () => void }) {
     setBusy(true);
     try {
       await addPresenter({
-    name: trimmedName,
-    type,
-    members,
-    class: className.trim(),
-    title: title.trim(),
-    productLinks: productLinks.trim(),
-    });
+        name: trimmedName,
+        type,
+        members,
+        class: className.trim(),
+        title: title.trim(),
+        presentationLink: presentationLink.trim(),
+        productLinks: productLinks.trim(),
+      });
       setName('');
       setClassName('');
       setMembersInput('');
+      setTitle('');
+      setPresentationLink('');
+      setProductLinks('');
       setType('single');
       onDone();
     } catch (err) {
@@ -70,7 +70,7 @@ export function PresenterForm({ onDone }: { onDone: () => void }) {
           className={`flex-1 rounded-lg px-3 py-2 text-sm font-medium ${
             type === 'single'
               ? 'bg-primary text-white'
-              : 'bg-surface-2 text-muted hover:bg-surface-3'
+              : 'bg-surface-2 text-muted hover:text-ink'
           }`}
         >
           Single
@@ -81,7 +81,7 @@ export function PresenterForm({ onDone }: { onDone: () => void }) {
           className={`flex-1 rounded-lg px-3 py-2 text-sm font-medium ${
             type === 'group'
               ? 'bg-primary text-white'
-              : 'bg-surface-2 text-muted hover:bg-surface-3'
+              : 'bg-surface-2 text-muted hover:text-ink'
           }`}
         >
           Group
@@ -96,20 +96,10 @@ export function PresenterForm({ onDone }: { onDone: () => void }) {
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder={type === 'group' ? 'Kelompok 3' : 'Ayu Lestari'}
-          className="w-full rounded-lg border border-line-strong px-3 py-2 text-sm outline-none focus:border-ink/50"
+          className="w-full rounded-lg border border-line-strong bg-surface-2 px-3 py-2 text-sm text-ink outline-none placeholder:text-faint focus:border-ink/50"
         />
       </div>
-<div>
-  <label className="mb-1 block text-sm text-muted">
-    Presentation title (optional)
-  </label>
-  <input
-    value={title}
-    onChange={(e) => setTitle(e.target.value)}
-    placeholder="Sistem Informasi Perpustakaan Berbasis Web"
-    className="w-full rounded-lg border border-line-strong px-3 py-2 text-sm outline-none focus:border-ink/50"
-  />
-</div>
+
       {type === 'group' && (
         <div>
           <label className="mb-1 block text-sm text-muted">
@@ -119,7 +109,7 @@ export function PresenterForm({ onDone }: { onDone: () => void }) {
             value={membersInput}
             onChange={(e) => setMembersInput(e.target.value)}
             placeholder="Ayu, Budi, Citra"
-            className="w-full rounded-lg border border-line-strong px-3 py-2 text-sm outline-none focus:border-ink/50"
+            className="w-full rounded-lg border border-line-strong bg-surface-2 px-3 py-2 text-sm text-ink outline-none placeholder:text-faint focus:border-ink/50"
           />
         </div>
       )}
@@ -130,39 +120,66 @@ export function PresenterForm({ onDone }: { onDone: () => void }) {
           value={className}
           onChange={(e) => setClassName(e.target.value)}
           placeholder="TI-3A"
-          className="w-full rounded-lg border border-line-strong px-3 py-2 text-sm outline-none focus:border-ink/50"
+          className="w-full rounded-lg border border-line-strong bg-surface-2 px-3 py-2 text-sm text-ink outline-none placeholder:text-faint focus:border-ink/50"
         />
       </div>
-      
+
+      <div>
+        <label className="mb-1 block text-sm text-muted">
+          Presentation title (optional)
+        </label>
+        <input
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="Sistem Informasi Perpustakaan"
+          className="w-full rounded-lg border border-line-strong bg-surface-2 px-3 py-2 text-sm text-ink outline-none placeholder:text-faint focus:border-ink/50"
+        />
+      </div>
+
+      <div>
+        <label className="mb-1 block text-sm text-muted">
+          Presentation link (optional)
+        </label>
+        <textarea
+          value={presentationLink}
+          onChange={(e) => setPresentationLink(e.target.value)}
+          rows={2}
+          placeholder="Canva / Google Slides / Drive / YouTube / image URLs (one per line)"
+          className="w-full rounded-lg border border-line-strong bg-surface-2 px-3 py-2 text-sm text-ink outline-none placeholder:text-faint focus:border-ink/50"
+        />
+      </div>
+
+      <div>
+        <label className="mb-1 block text-sm text-muted">
+          Final product links (optional)
+        </label>
+        <textarea
+          value={productLinks}
+          onChange={(e) => setProductLinks(e.target.value)}
+          rows={2}
+          placeholder="One URL per line or comma separated"
+          className="w-full rounded-lg border border-line-strong bg-surface-2 px-3 py-2 text-sm text-ink outline-none placeholder:text-faint focus:border-ink/50"
+        />
+      </div>
 
       {error && (
         <p className="rounded-lg bg-danger/15 px-3 py-2 text-sm text-danger">
           {error}
         </p>
       )}
-      <div>
-  <label className="mb-1 block text-sm text-muted">Final product links (optional)</label>
-  <textarea
-    value={productLinks}
-    onChange={(e) => setProductLinks(e.target.value)}
-    rows={2}
-    placeholder="https://youtu.be/… , https://drive.google.com/…"
-    className="w-full rounded-lg border border-line-strong bg-surface-2 px-3 py-2 text-sm text-ink outline-none placeholder:text-faint focus:border-ink/50"
-  />
-</div>
 
       <div className="flex gap-2">
         <button
           type="submit"
           disabled={busy}
-          className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50"
+          className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-hover disabled:opacity-50"
         >
           {busy ? 'Adding…' : 'Add presenter'}
         </button>
         <button
           type="button"
           onClick={onDone}
-          className="rounded-lg border border-line-strong px-4 py-2 text-sm text-muted hover:bg-surface-2"
+          className="rounded-lg border border-line-strong px-4 py-2 text-sm text-muted hover:text-ink"
         >
           Cancel
         </button>

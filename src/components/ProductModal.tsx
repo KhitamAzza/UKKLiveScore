@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ProductItem } from '../lib/productlinks';
+import type { ProductItem } from '../lib/productLinks';
 
 export function ProductModal({
   items,

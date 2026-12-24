@@ -1,21 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  usePresenters,
-  useSession,
-  useRoster,
-} from '../../lib/hooks';
+import { usePresenters, useSession, useRoster } from '../../lib/hooks';
 import {
   removePresenter,
   updatePresenter,
   syncAllRoster,
   deleteAllPresenters,
 } from '../../lib/presenters';
-import {
-  uploadSlides,
-  deleteSlides,
-  getPresenterSlidesMB,
-} from '../../lib/slidesUpload';
 import { startPresentation, toggleSlides } from '../../lib/session';
+import { parseProductLinks } from '../../lib/productLinks';
 import type { Presenter, ScreenMode } from '../../lib/types';
 import { PresenterForm } from './PresenterForm';
 import { ImportPresentersForm } from './ImportPresentersForm';
@@ -28,32 +20,32 @@ export function PresenterList() {
   const [importing, setImporting] = useState(false);
   const [search, setSearch] = useState('');
 
-  // Sync missing roster entries (runs once per mount if needed)
   const syncingRef = useRef(false);
   useEffect(() => {
-  if (syncingRef.current) return;
-  const needsSync = Object.entries(presenters).some(([pid, p]) => {
-    const r = roster[pid];
-    if (!r) return true;
-    return (
-      (r.title ?? '') !== (p.title ?? '') ||
-      (r.productLinks ?? '') !== (p.productLinks ?? '') ||
-      (r.class ?? '') !== (p.class ?? '') ||
-      (r.name ?? '') !== (p.name ?? '')
-    );
-  });
-  if (!needsSync) return;
-  syncingRef.current = true;
-  syncAllRoster(presenters)
-    .catch(console.error)
-    .finally(() => {
-      syncingRef.current = false;
+    if (syncingRef.current) return;
+    const needsSync = Object.entries(presenters).some(([pid, p]) => {
+      const r = roster[pid];
+      if (!r) return true;
+      return (
+        (r.name ?? '') !== (p.name ?? '') ||
+        (r.class ?? '') !== (p.class ?? '') ||
+        (r.title ?? '') !== (p.title ?? '') ||
+        (r.productLinks ?? '') !== (p.productLinks ?? '') ||
+        (r.presentationLink ?? '') !== (p.presentationLink ?? '') ||
+        (r.members ?? []).join('|') !== (p.members ?? []).join('|')
+      );
     });
-}, [presenters, roster]);
+    if (!needsSync) return;
+    syncingRef.current = true;
+    syncAllRoster(presenters)
+      .catch(console.error)
+      .finally(() => {
+        syncingRef.current = false;
+      });
+  }, [presenters, roster]);
 
   const list = useMemo(() => {
     const entries = Object.entries(presenters);
-
     entries.sort(([pa, a], [pb, b]) => {
       const aCurrent = pa === session?.currentPresenterId;
       const bCurrent = pb === session?.currentPresenterId;
@@ -62,10 +54,8 @@ export function PresenterList() {
       const aDone = !!a.donePresenting;
       const bDone = !!b.donePresenting;
       if (aDone !== bDone) return aDone ? 1 : -1;
-
       return (a.order ?? 0) - (b.order ?? 0);
     });
-
     return entries;
   }, [presenters, session?.currentPresenterId]);
 
@@ -89,17 +79,14 @@ export function PresenterList() {
 
   async function handleDeleteAll() {
     if (list.length === 0) return;
-
     if (
       !confirm(
-        `Delete ALL ${list.length} presenter(s)?\n\nThis also deletes their slides, scores, and revealed results. This cannot be undone.`
+        `Delete ALL ${list.length} presenter(s)?\n\nThis also deletes their links, scores, and revealed results. This cannot be undone.`
       )
     )
       return;
-
     const typed = prompt('Type DELETE to confirm:');
     if (typed !== 'DELETE') return;
-
     await deleteAllPresenters().catch((err) => {
       alert(err instanceof Error ? err.message : 'Failed to delete');
     });
@@ -107,7 +94,6 @@ export function PresenterList() {
 
   return (
     <div className="space-y-4">
-      {/* Top bar: heading + actions */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold text-ink">
           Presenters ({list.length})
@@ -138,7 +124,6 @@ export function PresenterList() {
         )}
       </div>
 
-      {/* Search bar */}
       {list.length > 0 && (
         <div className="relative">
           <input
@@ -171,9 +156,7 @@ export function PresenterList() {
       )}
 
       {list.length > 0 && filtered.length === 0 && (
-        <p className="text-sm text-faint">
-          No presenters match “{search}”.
-        </p>
+        <p className="text-sm text-faint">No presenters match “{search}”.</p>
       )}
 
       <ul className="space-y-2">
@@ -205,37 +188,13 @@ function PresenterCard({
   screen: ScreenMode;
   onRemove: () => void;
 }) {
-  const [uploading, setUploading] = useState(false);
   const [starting, setStarting] = useState(false);
   const [toggling, setToggling] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const hasSlides = !!p.hasSlides || !!p.slidesData;
-  const sizeMB = getPresenterSlidesMB(p);
   const isDone = !!p.donePresenting;
-
-  async function handleUpload(file: File | undefined) {
-    if (!file) return;
-    setError(null);
-    setUploading(true);
-    try {
-      await uploadSlides(pid, file);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Upload failed');
-    } finally {
-      setUploading(false);
-    }
-  }
-
-  async function handleRemoveSlides() {
-    if (!confirm('Remove the uploaded slides?')) return;
-    setError(null);
-    try {
-      await deleteSlides(pid);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to remove');
-    }
-  }
+  const hasPresentation = !!p.presentationLink;
+  const productCount = parseProductLinks(p.productLinks).length;
 
   async function handleStart() {
     setError(null);
@@ -274,12 +233,9 @@ function PresenterCard({
   return (
     <li
       className={`rounded-xl border bg-surface p-4 ${
-        isCurrent
-          ? 'border-success ring-2 ring-success/20'
-          : 'border-line'
+        isCurrent ? 'border-success ring-2 ring-success/20' : 'border-line'
       }`}
     >
-      {/* Header: name + badges / remove */}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2 font-medium text-ink">
@@ -301,16 +257,14 @@ function PresenterCard({
           </div>
 
           {p.title && (
-            <p className="mt-1 text-sm text-muted break-words">{p.title}</p>
+            <p className="mt-1 break-words text-sm text-muted">{p.title}</p>
           )}
           {p.members && p.members.length > 0 && (
-            <p className="mt-0.5 text-xs text-faint break-words">
+            <p className="mt-0.5 break-words text-xs text-faint">
               {p.members.join(' · ')}
             </p>
           )}
-          {p.class && (
-            <p className="mt-1 text-xs text-faint">{p.class}</p>
-          )}
+          {p.class && <p className="mt-1 text-xs text-faint">{p.class}</p>}
         </div>
 
         <button
@@ -321,64 +275,24 @@ function PresenterCard({
         </button>
       </div>
 
-      {/* Actions footer — stacks vertically on mobile */}
       <div className="mt-4 flex flex-col gap-3 border-t border-line pt-3 sm:flex-row sm:items-center sm:justify-between">
-        {/* Slide file controls */}
         <div className="flex flex-wrap items-center gap-2">
-          {hasSlides ? (
-            <>
-              <span className="rounded bg-success/15 px-2 py-0.5 text-xs text-success">
-                Slides {sizeMB.toFixed(1)} MB
-              </span>
-
-              <label
-                className={`cursor-pointer rounded-lg border border-line-strong px-2.5 py-1 text-xs text-muted transition-colors hover:border-ink/40 hover:text-ink ${
-                  uploading ? 'pointer-events-none opacity-50' : ''
-                }`}
-              >
-                {uploading ? 'Uploading…' : 'Replace PDF'}
-                <input
-                  type="file"
-                  accept="application/pdf"
-                  className="hidden"
-                  onChange={(e) => {
-                    handleUpload(e.target.files?.[0]);
-                    e.target.value = '';
-                  }}
-                />
-              </label>
-
-              <button
-                onClick={handleRemoveSlides}
-                className="text-xs text-faint transition-colors hover:text-danger"
-              >
-                Remove slides
-              </button>
-            </>
-          ) : (
-            <>
-              <span className="text-xs text-faint">No slides</span>
-              <label
-                className={`cursor-pointer rounded-lg border border-line-strong px-2.5 py-1 text-xs text-muted transition-colors hover:border-ink/40 hover:text-ink ${
-                  uploading ? 'pointer-events-none opacity-50' : ''
-                }`}
-              >
-                {uploading ? 'Uploading…' : 'Upload PDF'}
-                <input
-                  type="file"
-                  accept="application/pdf"
-                  className="hidden"
-                  onChange={(e) => {
-                    handleUpload(e.target.files?.[0]);
-                    e.target.value = '';
-                  }}
-                />
-              </label>
-            </>
+          <span
+            className={`rounded px-2 py-0.5 text-xs ${
+              hasPresentation
+                ? 'bg-success/15 text-success'
+                : 'bg-surface-2 text-muted'
+            }`}
+          >
+            {hasPresentation ? 'Presentation link ✓' : 'No presentation link'}
+          </span>
+          {productCount > 0 && (
+            <span className="rounded bg-surface-2 px-2 py-0.5 text-xs text-muted">
+              Product links {productCount}
+            </span>
           )}
         </div>
 
-        {/* Present controls */}
         <div className="flex flex-wrap items-center gap-3 sm:justify-end">
           <label className="flex items-center gap-1.5 text-xs text-muted">
             <input
