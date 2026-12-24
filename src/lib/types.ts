@@ -86,6 +86,7 @@ export interface Presenter {
   class: string;
   order: number;
   title?: string;
+  productLinks?: string; // comma or newline separated URLs
   slidesData?: string;
   slidesTotal?: number;
   hasSlides?: boolean;
@@ -102,6 +103,7 @@ export interface RosterEntry {
   type?: PresenterType;
   members?: string[];
   title?: string;
+  productLinks?: string;
   hasSlides?: boolean;
   slidesSizeMB?: number;
   slidesUploadedAt?: number;

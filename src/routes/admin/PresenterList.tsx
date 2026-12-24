@@ -31,17 +31,25 @@ export function PresenterList() {
   // Sync missing roster entries (runs once per mount if needed)
   const syncingRef = useRef(false);
   useEffect(() => {
-    if (syncingRef.current) return;
-    const rosterPids = new Set(Object.keys(roster));
-    const missing = Object.keys(presenters).filter((pid) => !rosterPids.has(pid));
-    if (missing.length === 0) return;
-    syncingRef.current = true;
-    syncAllRoster(presenters)
-      .catch(console.error)
-      .finally(() => {
-        syncingRef.current = false;
-      });
-  }, [presenters, roster]);
+  if (syncingRef.current) return;
+  const needsSync = Object.entries(presenters).some(([pid, p]) => {
+    const r = roster[pid];
+    if (!r) return true;
+    return (
+      (r.title ?? '') !== (p.title ?? '') ||
+      (r.productLinks ?? '') !== (p.productLinks ?? '') ||
+      (r.class ?? '') !== (p.class ?? '') ||
+      (r.name ?? '') !== (p.name ?? '')
+    );
+  });
+  if (!needsSync) return;
+  syncingRef.current = true;
+  syncAllRoster(presenters)
+    .catch(console.error)
+    .finally(() => {
+      syncingRef.current = false;
+    });
+}, [presenters, roster]);
 
   const list = useMemo(() => {
     const entries = Object.entries(presenters);

@@ -10,10 +10,12 @@ export function PresenterForm({ onDone }: { onDone: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [title, setTitle] = useState('');
+  const [productLinks, setProductLinks] = useState('');
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    setProductLinks('');
 
     const trimmedName = name.trim();
     if (!trimmedName) {
@@ -37,11 +39,12 @@ export function PresenterForm({ onDone }: { onDone: () => void }) {
     setBusy(true);
     try {
       await addPresenter({
-      name: trimmedName,
-      type,
-      members,
-      class: className.trim(),
-      title: title.trim(),
+    name: trimmedName,
+    type,
+    members,
+    class: className.trim(),
+    title: title.trim(),
+    productLinks: productLinks.trim(),
     });
       setName('');
       setClassName('');
@@ -130,12 +133,23 @@ export function PresenterForm({ onDone }: { onDone: () => void }) {
           className="w-full rounded-lg border border-line-strong px-3 py-2 text-sm outline-none focus:border-ink/50"
         />
       </div>
+      
 
       {error && (
         <p className="rounded-lg bg-danger/15 px-3 py-2 text-sm text-danger">
           {error}
         </p>
       )}
+      <div>
+  <label className="mb-1 block text-sm text-muted">Final product links (optional)</label>
+  <textarea
+    value={productLinks}
+    onChange={(e) => setProductLinks(e.target.value)}
+    rows={2}
+    placeholder="https://youtu.be/… , https://drive.google.com/…"
+    className="w-full rounded-lg border border-line-strong bg-surface-2 px-3 py-2 text-sm text-ink outline-none placeholder:text-faint focus:border-ink/50"
+  />
+</div>
 
       <div className="flex gap-2">
         <button

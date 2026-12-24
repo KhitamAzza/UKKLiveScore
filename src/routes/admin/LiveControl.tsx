@@ -128,7 +128,18 @@ export function LiveControl() {
           </div>
         </div>
       )}
-
+      {pid && presenter && (
+  <div className="rounded-xl border border-line bg-surface p-5">
+    <h3 className="text-sm font-semibold text-ink">Final product links</h3>
+    <p className="mt-1 text-xs text-muted">
+      Shown as “View final product” button on the judge screen. Supports YouTube,
+      direct images/videos, Google Drive, and Canva links.
+    </p>
+    <div className="mt-3">
+      <ProductLinksEditor pid={pid} links={presenter.productLinks} />
+    </div>
+  </div>
+)}
             {/* Controls */}
       <div className="space-y-3 rounded-xl border border-line bg-surface p-5">
         <h3 className="text-sm font-semibold text-ink">Controls</h3>
@@ -383,5 +394,34 @@ function SlideJump({ total }: { total: number }) {
         Go
       </button>
     </div>
+  );
+}
+function ProductLinksEditor({ pid, links }: { pid: string; links?: string }) {
+  const [value, setValue] = useState(links ?? '');
+  const ref = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (document.activeElement === ref.current) return;
+    setValue(links ?? '');
+  }, [pid, links]);
+
+  async function save() {
+    const trimmed = value.trim();
+    if (trimmed === (links ?? '').trim()) return;
+    await updatePresenter(pid, { productLinks: trimmed }).catch(console.error);
+  }
+
+  return (
+    <textarea
+      ref={ref}
+      value={value}
+      onChange={(e) => setValue(e.target.value)}
+      onBlur={save}
+      rows={3}
+      placeholder={
+        'One URL per line or comma separated:\nhttps://youtu.be/xxxx\nhttps://drive.google.com/file/d/xxxx/view\nhttps://example.com/img1.jpg'
+      }
+      className="w-full rounded-lg border border-line-strong bg-surface-2 px-3 py-2 text-xs text-ink outline-none placeholder:text-faint focus:border-ink/50"
+    />
   );
 }

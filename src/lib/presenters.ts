@@ -10,8 +10,13 @@ function rosterEntryFromPresenter(p: Presenter, orderOverride?: number) {
     type: p.type,
     members: p.members ?? [],
     title: p.title ?? '',
+    productLinks: p.productLinks ?? '',
     hasSlides: p.hasSlides || p.slidesData ? true : null,
-slidesSizeMB: p.slidesSizeMB ?? (p.slidesData ? Math.round(((p.slidesData.length * 0.75) / (1024 * 1024)) * 10) / 10 : null),
+    slidesSizeMB:
+      p.slidesSizeMB ??
+      (p.slidesData
+        ? Math.round(((p.slidesData.length * 0.75) / (1024 * 1024)) * 10) / 10
+        : null),
   };
 }
 
@@ -44,7 +49,14 @@ export async function updatePresenter(pid: string, patch: Partial<Presenter>) {
   const updates: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(patch)) {
     updates[`presenters/${pid}/${k}`] = v;
-    if (k === 'name' || k === 'class' || k === 'order' || k === 'type' || k === 'title') {
+    if (
+      k === 'name' ||
+      k === 'class' ||
+      k === 'order' ||
+      k === 'type' ||
+      k === 'title' ||
+      k === 'productLinks'
+    ) {
       updates[`roster/${pid}/${k}`] = v;
     }
     if (k === 'members') {

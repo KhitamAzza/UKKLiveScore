@@ -1,17 +1,46 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { useCriteria, useSession, useMyScore } from '../../lib/hooks';
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  useCriteria,
+  useSession,
+  useMyScore,
+  usePresenters,
+  useRoster,
+} from '../../lib/hooks';
 import { submitScore } from '../../lib/scoring';
 import { criteriaTotal } from '../../lib/Criteria';
+import { parseProductLinks } from '../../lib/productlinks';
+import { ProductModal } from '../../components/ProductModal';
 
 export function ScoringForm({ code, name }: { code: string; name: string }) {
   const session = useSession();
   const criteria = useCriteria();
+  const presenters = usePresenters();
+  const roster = useRoster();
   const [inputs, setInputs] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showProduct, setShowProduct] = useState(false);
 
-  const pid = session?.screen === 'scoring' ? session.currentPresenterId : null;
-  const myScore = useMyScore(pid, code);
+  const activePid = session?.currentPresenterId ?? null;
+  const scoringPid = session?.screen === 'scoring' ? activePid : null;
+
+  const rosterEntry = activePid ? roster[activePid] : undefined;
+  const presenter = activePid ? presenters[activePid] : undefined;
+
+  const presenterName =
+    rosterEntry?.name ??
+    presenter?.name ??
+    session?.currentPresenterName ??
+    'Presenter';
+  const presenterTitle = rosterEntry?.title || presenter?.title;
+  const presenterMembers = rosterEntry?.members ?? presenter?.members ?? [];
+
+  const productUrls = useMemo(
+    () => parseProductLinks(rosterEntry?.productLinks || presenter?.productLinks),
+    [rosterEntry?.productLinks, presenter?.productLinks]
+  );
+
+  const myScore = useMyScore(scoringPid, code);
 
   const revealed = session?.scoringPhase === 'revealed';
   const submitted = !!myScore;
@@ -26,63 +55,91 @@ export function ScoringForm({ code, name }: { code: string; name: string }) {
   );
 
   useEffect(() => {
+    setError(null);
     if (submitted && canEdit && myScore?.values) {
       const next: Record<string, string> = {};
       for (const c of criteriaList) {
-        next[c.id] = String(myScore.values[c.id] ?? '');
+        const v = myScore.values[c.id];
+        next[c.id] = v == null ? '' : String(Math.round(v));
       }
       setInputs(next);
     } else if (!submitted) {
       setInputs({});
     }
-  }, [pid, submitted, canEdit, criteriaList.length]);
+  }, [scoringPid, submitted, canEdit, criteriaList.length]);
 
-  if (!session || session.screen !== 'scoring' || !pid) {
+  const productButton =
+    productUrls.length > 0 ? (
+      <button
+        type="button"
+        onClick={() => setShowProduct(true)}
+        className="inline-flex items-center gap-1.5 rounded-full border border-primary/50 bg-primary/15 px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-primary/25"
+      >
+        ▶ View final product
+        {productUrls.length > 1 && (
+          <span className="rounded bg-primary px-1.5 py-0.5 text-[10px] text-white">
+            {productUrls.length}
+          </span>
+        )}
+      </button>
+    ) : null;
+
+  // Waiting screen — before scoring starts (idle / standby / slides)
+  if (!session || session.screen !== 'scoring' || !scoringPid) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-surface-2 p-4">
-        <div className="w-full max-w-sm rounded-xl bg-surface p-6 text-center shadow-lg">
-          <p className="text-sm text-muted">You are joined as</p>
-          <p className="mt-1 text-2xl font-semibold text-ink">{name}</p>
-          <p className="mt-1 text-xs text-faint">Code: {code}</p>
-          <p className="mt-6 text-sm text-faint">
-            Waiting for the next presentation to begin…
-          </p>
-        </div>
+      <div className="flex min-h-screen flex-col items-center justify-center bg-surface p-6 text-center">
+        <p className="text-2xl font-semibold text-ink">{name}</p>
+        <p className="mt-1 text-xs text-faint">Code {code}</p>
+
+        {activePid && (
+  <div className="mt-8 w-full max-w-sm space-y-3 rounded-xl border border-line bg-surface-2 p-4">
+    <p className="text-xs uppercase tracking-wide text-faint">
+      Now presenting
+    </p>
+    <p className="text-lg font-semibold text-ink">{presenterName}</p>
+    {presenterTitle && (
+      <p className="text-sm text-muted">{presenterTitle}</p>
+    )}
+    {productButton && <div className="pt-2">{productButton}</div>}
+  </div>
+)}
+
+        <p className="mt-6 text-sm text-muted">
+          Waiting for the next presentation…
+        </p>
+
+        {showProduct && productUrls.length > 0 && (
+          <ProductModal
+            items={productUrls}
+            onClose={() => setShowProduct(false)}
+          />
+        )}
       </div>
     );
   }
 
   const criteriaSum = criteriaTotal(criteria);
   const criteriaInvalid = criteriaList.length === 0 || criteriaSum !== 100;
+  const complete = criteriaList.every((c) => (inputs[c.id] ?? '') !== '');
+  const total = criteriaList.reduce((sum, c) => sum + Number(inputs[c.id] || 0), 0);
 
-  const total = criteriaList.reduce((sum, c) => {
-    const v = parseFloat(inputs[c.id] ?? '');
-    return sum + (Number.isFinite(v) ? v : 0);
-  }, 0);
-
-  const displayTotal = total % 1 === 0 ? String(total) : total.toFixed(1);
+  function setScore(id: string, raw: string, max: number) {
+    const digits = raw.replace(/\D/g, '');
+    const next = digits === '' ? '' : String(Math.min(Number(digits), max));
+    setInputs((prev) => ({ ...prev, [id]: next }));
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (!complete) return;
     setError(null);
 
     const parsed: Record<string, number> = {};
-    for (const c of criteriaList) {
-      const v = parseFloat(inputs[c.id] ?? '');
-      if (!Number.isFinite(v)) {
-        setError(`Enter a score for "${c.label}"`);
-        return;
-      }
-      if (v < 0 || v > c.max) {
-        setError(`"${c.label}" must be 0–${c.max}`);
-        return;
-      }
-      parsed[c.id] = v;
-    }
+    for (const c of criteriaList) parsed[c.id] = Number(inputs[c.id]);
 
     setBusy(true);
     try {
-      await submitScore(pid!, code, parsed);
+      await submitScore(scoringPid!, code, parsed);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Submit failed');
     } finally {
@@ -90,99 +147,159 @@ export function ScoringForm({ code, name }: { code: string; name: string }) {
     }
   }
 
-  return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-surface-2 p-4">
-      <div className="w-full max-w-sm space-y-4 rounded-xl bg-surface p-6 shadow-lg">
-        <div className="text-center">
-          <p className="text-xs text-muted">Scoring</p>
-          <h1 className="mt-1 text-xl font-semibold text-ink">
-            {session.currentPresenterName ?? 'Presenter'}
-          </h1>
-          <p className="mt-1 text-xs text-faint">You: {name}</p>
+  const header: ReactNode = (
+    <header className="text-center">
+      <p className="text-xs text-faint">Scoring as {name}</p>
+      <h1 className="mt-3 break-words text-2xl font-bold text-ink">
+        {presenterName}
+      </h1>
+      {presenterTitle && (
+        <p className="mt-1 break-words text-sm text-muted">{presenterTitle}</p>
+      )}
+      {presenterMembers.length > 0 && (
+        <p className="mt-1 break-words text-xs text-faint">
+          {presenterMembers.join(', ')}
+        </p>
+      )}
+      {productButton && <div className="mt-3 flex justify-center">{productButton}</div>}
+    </header>
+  );
+
+  // Read-only result: after reveal, or after submitting when edits are locked
+  if (revealed || (submitted && !canEdit)) {
+    return (
+      <div className="min-h-screen bg-surface p-6">
+        <div className="mx-auto max-w-sm">
+          {header}
+          {myScore ? (
+            <>
+              <p className="mt-8 text-center text-6xl font-bold tabular-nums text-ink">
+                {myScore.total}
+              </p>
+              <ul className="mt-6 divide-y divide-line text-sm">
+                {criteriaList.map((c) => (
+                  <li key={c.id} className="flex justify-between gap-4 py-3">
+                    <span className="text-muted">{c.label}</span>
+                    <span className="tabular-nums text-ink">
+                      {myScore.values?.[c.id] ?? '–'} / {c.max}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p className="mt-8 text-center text-sm text-muted">No score submitted.</p>
+          )}
+          <p className="mt-6 text-center text-xs text-faint">
+            {revealed ? 'Scores revealed' : 'Score submitted. Waiting for reveal…'}
+          </p>
         </div>
 
-        {criteriaInvalid && (
-          <p className="rounded-lg bg-warn/15 px-3 py-2 text-sm text-warn">
-            Criteria not configured. Max values must sum to 100 (currently {criteriaSum}).
-            Wait for the admin.
-          </p>
-        )}
-
-        {revealed ? (
-          <div className="rounded-lg bg-surface-2 p-4 text-center">
-            <p className="text-sm text-muted">Scores revealed</p>
-            {myScore && (
-              <p className="mt-2 text-3xl font-bold text-ink">{myScore.total}</p>
-            )}
-            <p className="mt-3 text-xs text-faint">Waiting for next presentation…</p>
-          </div>
-        ) : submitted && !canEdit ? (
-          <div className="rounded-lg bg-success/15 p-4 text-center">
-            <p className="text-sm text-success">Score submitted</p>
-            <p className="mt-2 text-4xl font-bold text-success">{myScore.total}</p>
-            <p className="mt-3 text-xs text-success">
-              Waiting for admin to reveal…
-            </p>
-          </div>
-        ) : !criteriaInvalid && (
-          <form onSubmit={handleSubmit} className="space-y-3">
-            {criteriaList.map((c) => (
-              <div key={c.id}>
-                <label className="mb-1 block text-sm text-muted">
-                  {c.label}{' '}
-                  <span className="text-xs text-faint">(max {c.max})</span>
-                </label>
-                <input
-  type="number"
-  inputMode="decimal"
-  min={0}
-  max={c.max}
-  value={inputs[c.id] ?? ''}
-  onChange={(e) => {
-    const raw = e.target.value;
-    if (raw === '') {
-      setInputs((prev) => ({ ...prev, [c.id]: '' }));
-      return;
-    }
-    const num = parseFloat(raw);
-    if (!Number.isFinite(num)) return; // ignore garbage like "-" alone
-
-    let clamped = num;
-    if (clamped < 0) clamped = 0;
-    if (clamped > c.max) clamped = c.max;
-
-    // Preserve the raw string if no clamping happened, so partial inputs like "1." still work
-    const nextValue = clamped === num ? raw : String(clamped);
-    setInputs((prev) => ({ ...prev, [c.id]: nextValue }));
-  }}
-  placeholder={`0–${c.max}`}
-  className="w-full rounded-lg border border-line-strong px-3 py-2 text-center font-mono text-lg outline-none focus:border-ink/50"
-/>
-              </div>
-            ))}
-
-            <div className="rounded-lg bg-surface-2 p-3 text-center">
-              <p className="text-xs text-muted">Your total</p>
-              <p className="font-mono text-2xl font-bold text-ink">
-                {displayTotal}{' '}
-                <span className="text-base font-normal text-faint">/ 100</span>
-              </p>
-            </div>
-
-            {error && (
-              <p className="rounded-lg bg-danger/15 px-3 py-2 text-sm text-danger">{error}</p>
-            )}
-
-            <button
-              type="submit"
-              disabled={busy}
-              className="w-full rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-hover disabled:opacity-50"
-            >
-              {busy ? 'Submitting…' : submitted ? 'Update score' : 'Submit score'}
-            </button>
-          </form>
+        {showProduct && productUrls.length > 0 && (
+          <ProductModal
+            items={productUrls}
+            onClose={() => setShowProduct(false)}
+          />
         )}
       </div>
-    </div>
+    );
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="flex min-h-screen flex-col bg-surface">
+      <div className="mx-auto w-full max-w-sm flex-1 p-6">
+        {header}
+
+        {criteriaInvalid ? (
+          <p className="mt-8 rounded-lg bg-warn/15 px-3 py-2 text-sm text-warn">
+            Criteria must add up to 100 (currently {criteriaSum}). Wait for the admin.
+          </p>
+        ) : (
+          <div className="mt-8 space-y-6">
+            {criteriaList.map((c) => {
+              const value = inputs[c.id] ?? '';
+              const percent = c.max > 0 ? (Number(value || 0) / c.max) * 100 : 0;
+              return (
+                <div key={c.id}>
+                  <div className="mb-2 flex items-center justify-between gap-3">
+                    <label
+                      htmlFor={`score-${c.id}`}
+                      className="text-sm font-medium text-ink"
+                    >
+                      {c.label}
+                    </label>
+                    <div className="flex shrink-0 items-center gap-1.5 text-sm text-faint">
+                      <input
+                        id={`score-${c.id}`}
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        autoComplete="off"
+                        value={value}
+                        placeholder="–"
+                        onFocus={(e) => e.target.select()}
+                        onChange={(e) => setScore(c.id, e.target.value, c.max)}
+                        className="w-16 rounded-lg bg-surface-2 py-1.5 text-center text-lg font-semibold tabular-nums text-ink outline-none focus:ring-2 focus:ring-primary"
+                      />
+                      <span className="w-10 tabular-nums">/ {c.max}</span>
+                    </div>
+                  </div>
+
+                  <div className="relative h-11">
+                    <input
+                      type="range"
+                      min={0}
+                      max={c.max}
+                      step={1}
+                      value={value || 0}
+                      aria-label={`${c.label} slider`}
+                      onChange={(e) => setScore(c.id, e.target.value, c.max)}
+                      onPointerUp={(e) =>
+                        setScore(c.id, e.currentTarget.value, c.max)
+                      }
+                      className="peer absolute inset-0 z-10 h-full w-full cursor-pointer touch-pan-y appearance-none opacity-0 [&::-moz-range-thumb]:w-1 [&::-webkit-slider-thumb]:h-11 [&::-webkit-slider-thumb]:w-1 [&::-webkit-slider-thumb]:appearance-none"
+                    />
+                    <div className="h-full overflow-hidden rounded-2xl bg-surface-2 peer-focus-visible:ring-2 peer-focus-visible:ring-primary">
+                      <div
+                        className="h-full bg-primary"
+                        style={{ width: `${percent}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {!criteriaInvalid && (
+        <div className="sticky bottom-0 border-t border-line bg-surface px-6 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <div className="mx-auto max-w-sm">
+            {error && <p className="mb-2 text-sm text-danger">{error}</p>}
+            <div className="flex items-center justify-between gap-4">
+              <p className="text-3xl font-bold tabular-nums text-ink">
+                {total}
+                <span className="text-sm font-normal text-faint"> / 100</span>
+              </p>
+              <button
+                type="submit"
+                disabled={busy || !complete}
+                className="flex-1 rounded-xl bg-primary py-3 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-40"
+              >
+                {busy ? 'Submitting…' : submitted ? 'Update score' : 'Submit score'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showProduct && productUrls.length > 0 && (
+        <ProductModal
+          items={productUrls}
+          onClose={() => setShowProduct(false)}
+        />
+      )}
+    </form>
   );
 }
