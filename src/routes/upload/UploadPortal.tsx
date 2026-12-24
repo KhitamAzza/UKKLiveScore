@@ -190,7 +190,18 @@ function UploadDialog({
   const [presentationLink, setPresentationLink] = useState(
     entry.presentationLink ?? ''
   );
-  const [productLinks, setProductLinks] = useState(entry.productLinks ?? '');
+  // One input per final product link
+  const [productFields, setProductFields] = useState<string[]>(() => {
+    const saved = (entry.productLinks ?? '')
+      .split(/[\n,]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return saved.length ? saved : [''];
+  });
+  const productLinks = productFields
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .join('\n');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -206,17 +217,17 @@ function UploadDialog({
 
   async function handleSave() {
     setError(null);
-    const pLines = presentationLink
-      .split(/[\n,]+/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-
-    if (pLines.length === 0) {
+    const link = presentationLink.trim();
+    if (!link) {
       setError('Presentation link is required.');
       return;
     }
-    if (pLines.some((l) => !isProbablyUrl(l))) {
-      setError('Every presentation link must start with http:// or https://');
+    if (!isProbablyUrl(link)) {
+      setError('The presentation link must start with http:// or https://');
+      return;
+    }
+    if (/[\s,]+https?:\/\//i.test(link)) {
+      setError('Only one presentation link is allowed. Remove the extra links.');
       return;
     }
 
@@ -231,7 +242,7 @@ function UploadDialog({
 
     setBusy(true);
     try {
-      await submitPresenterLinks(pid, presentationLink, productLinks);
+      await submitPresenterLinks(pid, link, productLinks);
       setSuccess(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Save failed');
@@ -242,7 +253,7 @@ function UploadDialog({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-      <div className="w-full max-w-lg space-y-4 rounded-xl border border-line bg-surface p-5 shadow-2xl">
+      <div className="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-xl border border-line bg-surface p-5 shadow-2xl">
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-xs uppercase tracking-wide text-faint">
@@ -287,13 +298,11 @@ function UploadDialog({
               <label className="mb-1 block text-sm text-muted">
                 Presentation link <span className="text-danger">*</span>
               </label>
-              <textarea
+              <input
+                type="url"
                 value={presentationLink}
                 onChange={(e) => setPresentationLink(e.target.value)}
-                rows={3}
-                placeholder={
-                  'Canva / Google Slides / Drive / YouTube / direct image URLs\nOne per line (for multi-image slides)'
-                }
+                placeholder="One link: Canva, Google Slides, Drive, or YouTube"
                 className="w-full rounded-lg border border-line-strong bg-surface-2 px-3 py-2 text-sm text-ink outline-none placeholder:text-faint focus:border-ink/50"
               />
               {presentationLink.trim() && (
@@ -307,18 +316,53 @@ function UploadDialog({
             </div>
 
             <div>
-              <label className="mb-1 block text-sm text-muted">
-                Final product links (optional)
-              </label>
-              <textarea
-                value={productLinks}
-                onChange={(e) => setProductLinks(e.target.value)}
-                rows={3}
-                placeholder={
-                  'Drive folder, GitHub repo, live demo, YouTube demo, image URLs\nOne per line or comma separated'
-                }
-                className="w-full rounded-lg border border-line-strong bg-surface-2 px-3 py-2 text-sm text-ink outline-none placeholder:text-faint focus:border-ink/50"
-              />
+              <p className="text-sm text-muted">Final product links (optional)</p>
+              <p className="mb-2 text-xs text-faint">
+                Paste one link in each box, such as a Drive folder, GitHub repo,
+                live demo, video, or image. Press + to add another.
+              </p>
+
+              <div className="space-y-2">
+                {productFields.map((value, index) => (
+                  <div key={index} className="flex gap-2">
+                    <input
+                      type="url"
+                      value={value}
+                      onChange={(e) =>
+                        setProductFields((prev) =>
+                          prev.map((v, i) => (i === index ? e.target.value : v))
+                        )
+                      }
+                      aria-label={`Final product link ${index + 1}`}
+                      placeholder={`Link ${index + 1}`}
+                      className="min-w-0 flex-1 rounded-lg border border-line-strong bg-surface-2 px-3 py-2 text-sm text-ink outline-none placeholder:text-faint focus:border-ink/50"
+                    />
+                    {productFields.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setProductFields((prev) =>
+                            prev.filter((_, i) => i !== index)
+                          )
+                        }
+                        aria-label={`Remove link ${index + 1}`}
+                        className="rounded-lg border border-line-strong px-3 text-muted hover:text-danger"
+                      >
+                        ×
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setProductFields((prev) => [...prev, ''])}
+                className="mt-2 w-full rounded-lg border border-dashed border-line-strong py-2 text-sm text-muted hover:border-ink/40 hover:text-ink"
+              >
+                + Add another link
+              </button>
+
               {productLinks.trim() && (
                 <p className="mt-1 text-xs text-muted">
                   Detected:{' '}
