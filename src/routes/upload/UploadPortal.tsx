@@ -56,12 +56,12 @@ export function UploadPortal() {
           {meta?.eventName ?? 'Live Score'}
         </h1>
         <p className="mt-0.5 text-xs text-muted">
-          Submit presentation link and final product links
+          Kumpulkan link presentasi dan produk akhir Anda di sini. 
         </p>
         <div className="mt-3 flex items-center gap-3 text-xs text-muted">
           <span>
             <span className="font-semibold text-ink">{submittedCount}</span> of{' '}
-            {totalCount} submitted
+            {totalCount} dikirim
           </span>
           <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
             <div
@@ -77,14 +77,14 @@ export function UploadPortal() {
       </header>
 
       {!authReady ? (
-        <div className="p-8 text-center text-sm text-muted">Preparing…</div>
+        <div className="p-8 text-center text-sm text-muted">Persiapan…</div>
       ) : (
         <main className="mx-auto max-w-3xl space-y-4 p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search your name, group, or class…"
+              placeholder="Cari nama, kelas, atau anggota"
               className="flex-1 rounded-lg border border-line-strong bg-surface-2 px-3 py-2 text-sm text-ink outline-none placeholder:text-faint focus:border-ink/50"
             />
             <div className="flex gap-1 rounded-lg border border-line bg-surface p-1">
@@ -106,14 +106,13 @@ export function UploadPortal() {
 
           {entries.length === 0 && (
             <p className="py-12 text-center text-sm text-faint">
-              No presenters added yet. Ask the admin to add your name/group
-              first.
+              Belum ada siswa yang ditambahkan. Minta admin untuk menambahkan nama/group Anda terlebih dahulu.
             </p>
           )}
 
           {entries.length > 0 && filtered.length === 0 && (
             <p className="py-12 text-center text-sm text-faint">
-              No matching presenter.
+              tidak ada nama yang cocok.
             </p>
           )}
 
@@ -147,11 +146,11 @@ export function UploadPortal() {
                   <div className="shrink-0 text-right">
                     {r.presentationLink ? (
                       <span className="rounded-full bg-success/15 px-2.5 py-1 text-xs font-medium text-success">
-                        ✓ Link submitted
+                        ✓ Link dikirim
                       </span>
                     ) : (
                       <span className="rounded-full bg-surface-2 px-2.5 py-1 text-xs text-muted">
-                        Waiting
+                        Menunggu
                       </span>
                     )}
                   </div>
@@ -223,11 +222,11 @@ function UploadDialog({
       return;
     }
     if (!isProbablyUrl(link)) {
-      setError('The presentation link must start with http:// or https://');
+      setError('Presentasi harus dimulai dengan http:// atau https://');
       return;
     }
     if (/[\s,]+https?:\/\//i.test(link)) {
-      setError('Only one presentation link is allowed. Remove the extra links.');
+      setError('Hanya satu link presentasi yang diizinkan. Hapus link tambahan.');
       return;
     }
 
@@ -236,7 +235,7 @@ function UploadDialog({
       .map((s) => s.trim())
       .filter(Boolean);
     if (prodLines.some((l) => !isProbablyUrl(l))) {
-      setError('Every final product link must start with http:// or https://');
+      setError('Setiap link produk akhir harus dimulai dengan http:// atau https://');
       return;
     }
 
@@ -257,7 +256,7 @@ function UploadDialog({
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-xs uppercase tracking-wide text-faint">
-              Submitting links for
+              Mengirim link untuk
             </p>
             <h2 className="mt-0.5 text-lg font-semibold text-ink">
               {entry.name}
@@ -275,15 +274,15 @@ function UploadDialog({
             onClick={onClose}
             className="rounded-lg border border-line-strong px-2.5 py-1 text-xs text-muted hover:text-ink"
           >
-            Close
+            Tutup
           </button>
         </div>
 
         {success ? (
           <div className="rounded-lg bg-success/15 p-4 text-center">
-            <p className="font-semibold text-success">Links saved ✓</p>
+            <p className="font-semibold text-success">Links disimpan ✓</p>
             <p className="mt-1 text-xs text-success/80">
-              Your presentation and product links are ready.
+              Link presentasi sudah siap.
             </p>
             <button
               onClick={onClose}
@@ -296,7 +295,7 @@ function UploadDialog({
           <>
             <div>
               <label className="mb-1 block text-sm text-muted">
-                Presentation link <span className="text-danger">*</span>
+                Link presentasi <span className="text-danger">*</span>
               </label>
               <input
                 type="url"
@@ -307,7 +306,7 @@ function UploadDialog({
               />
               {presentationLink.trim() && (
                 <p className="mt-1 text-xs text-muted">
-                  Detected:{' '}
+                  Terdeteksi:{' '}
                   {presentationItems.length === 0
                     ? 'none'
                     : presentationItems.map((i) => i.kind).join(', ')}
@@ -316,10 +315,10 @@ function UploadDialog({
             </div>
 
             <div>
-              <p className="text-sm text-muted">Final product links (optional)</p>
+              <p className="text-sm text-muted">Link hasil akhir</p>
               <p className="mb-2 text-xs text-faint">
-                Paste one link in each box, such as a Drive folder, GitHub repo,
-                live demo, video, or image. Press + to add another.
+                Tuliskan satu link dalam setiap kotak, seperti folder Drive,
+                demo langsung, video, atau gambar. Tekan + untuk menambahkan link lain.
               </p>
 
               <div className="space-y-2">
@@ -360,12 +359,12 @@ function UploadDialog({
                 onClick={() => setProductFields((prev) => [...prev, ''])}
                 className="mt-2 w-full rounded-lg border border-dashed border-line-strong py-2 text-sm text-muted hover:border-ink/40 hover:text-ink"
               >
-                + Add another link
+                + Tambahkan link lain
               </button>
 
               {productLinks.trim() && (
                 <p className="mt-1 text-xs text-muted">
-                  Detected:{' '}
+                  Deteksi:{' '}
                   {productItems.length === 0
                     ? 'none'
                     : productItems.map((i) => i.kind).join(', ')}
@@ -374,10 +373,9 @@ function UploadDialog({
             </div>
 
             <p className="rounded-lg bg-surface-2 px-3 py-2 text-xs text-muted">
-              Use Canva, Google Slides, Google Drive, YouTube, or direct
-              image/video URLs. Some websites block embedding — if that happens,
-              use one of the supported hosts above.
-            </p>
+              Gunakan link Canva, Google Slides, Google Drive, YouTube, atau link gambar/video langsung. 
+              Beberapa situs web memblokir pennampilan slide — jika itu terjadi, gunakan salah satu host yang didukung di atas.
+              </p>
 
             {error && (
               <p className="rounded-lg bg-danger/15 px-3 py-2 text-sm text-danger">
@@ -398,7 +396,7 @@ function UploadDialog({
                 disabled={busy}
                 className="rounded-lg bg-primary px-4 py-1.5 text-sm font-medium text-white hover:bg-primary-hover disabled:opacity-40"
               >
-                {busy ? 'Saving…' : 'Save links'}
+                {busy ? 'Menyimpan…' : 'Save links'}
               </button>
             </div>
           </>

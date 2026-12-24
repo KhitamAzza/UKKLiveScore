@@ -67,7 +67,7 @@ export function ScoringForm({ code, name }: { code: string; name: string }) {
         onClick={() => setShowProduct(true)}
         className="inline-flex items-center gap-1.5 rounded-full border border-primary/50 bg-primary/15 px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-primary/25"
       >
-        ▶ View final product
+        ▶ Liat hasil karya
         {productUrls.length > 1 && (
           <span className="rounded bg-primary px-1.5 py-0.5 text-[10px] text-white">
             {productUrls.length}
@@ -85,7 +85,7 @@ export function ScoringForm({ code, name }: { code: string; name: string }) {
         {activePid && (
           <div className="mt-8 w-full max-w-sm space-y-3 rounded-xl border border-line bg-surface-2 p-4">
             <p className="text-xs uppercase tracking-wide text-faint">
-              Now presenting
+              Presentasi saat ini
             </p>
             <p className="text-lg font-semibold text-ink">{presenterName}</p>
             {presenterTitle && (
@@ -96,7 +96,7 @@ export function ScoringForm({ code, name }: { code: string; name: string }) {
         )}
 
         <p className="mt-6 text-sm text-muted">
-          Waiting for the next presentation…
+          Menunggu presentasi berikutnya…
         </p>
 
         {showProduct && productUrls.length > 0 && (
@@ -143,7 +143,7 @@ export function ScoringForm({ code, name }: { code: string; name: string }) {
 
   const header: ReactNode = (
     <header className="text-center">
-      <p className="text-xs text-faint">Scoring as {name}</p>
+      <p className="text-xs text-faint">Penguji {name}</p>
       <h1 className="mt-3 break-words text-2xl font-bold text-ink">
         {presenterName}
       </h1>
@@ -182,13 +182,13 @@ export function ScoringForm({ code, name }: { code: string; name: string }) {
             </>
           ) : (
             <p className="mt-8 text-center text-sm text-muted">
-              No score submitted.
+              Tidak ada nilai yang dikirim.
             </p>
           )}
           <p className="mt-6 text-center text-xs text-faint">
             {revealed
-              ? 'Scores revealed'
-              : 'Score submitted. Waiting for reveal…'}
+              ? 'Nilai telah dikirim'
+              : 'Nilai dikirim. Menunggu hasil akhir…'}
           </p>
         </div>
 

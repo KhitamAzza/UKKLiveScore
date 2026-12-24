@@ -57,7 +57,7 @@ export function Scores() {
           {meta?.eventName ?? 'Live Score'}
         </h1>
         <p className="mt-0.5 text-xs text-muted">
-          {presentedCount} of {totalCount} presented
+          {presentedCount} dari {totalCount} sudah presentasi
         </p>
       </header>
 
@@ -174,8 +174,8 @@ function ScoreCard({
               </p>
               <p className="mt-0.5 text-xs text-faint">
                 {partial
-                  ? `${result.submittedCount} of ${result.activeExaminerCount}`
-                  : `${result.activeExaminerCount} examiners`}
+                  ? `${result.submittedCount} dari ${result.activeExaminerCount}`
+                  : `${result.activeExaminerCount} penguji`}
               </p>
             </div>
             {hasBreakdown && (

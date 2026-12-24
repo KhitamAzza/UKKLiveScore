@@ -30,7 +30,7 @@ export function Judge() {
   if (user?.email) {
     return (
       <div className="flex min-h-screen items-center justify-center p-4 text-center text-sm text-slate-500">
-        This page is for examiners. Open it in an incognito window or another browser.
+        Halaman ini untuk penguji silakan buka di private browsing.
       </div>
     );
   }
@@ -38,7 +38,7 @@ export function Judge() {
   if (!user) {
     return (
       <div className="flex min-h-screen items-center justify-center text-slate-400">
-        Preparing…
+        Loading user…
       </div>
     );
   }

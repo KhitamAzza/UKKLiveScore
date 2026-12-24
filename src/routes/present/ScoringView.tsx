@@ -11,8 +11,8 @@ import { revealScores } from '../../lib/session'
 /* ------------------------------------------------------------------ */
 /* Tunables                                                            */
 /* ------------------------------------------------------------------ */
-const JUROR_MS = 3000; // each juror counts 0 -> real score in this time
-const AVG_MS = 4600; // radial average fill time
+const JUROR_MS = 2000; // each juror counts 0 -> real score in this time
+const AVG_MS = 3000; // radial average fill time
 const MAX_SCORE = 100;
 // true  = reveal button shows once every active juror has submitted
 // false = button shows as soon as at least one score is in
@@ -329,8 +329,8 @@ export function ScoringView({
         }}
       >
         {allIn
-          ? 'All scores are in'
-          : `${submittedCount} of ${totalCount} submitted`}
+          ? 'Semua nilai dikirim'
+          : `${submittedCount} dari ${totalCount} Nilai diterima`}
       </div>
 
       {/* Radial average */}
@@ -379,7 +379,7 @@ export function ScoringView({
               className="mb-1 text-base font-medium"
               style={{ color: phase === 'final' ? INK : 'rgba(243,239,230,.55)' }}
             >
-              {phase === 'final' ? 'Final score' : 'Average score'}
+              {phase === 'final' ? 'NIlai akhir' : 'Nilai rata-rata'}
             </p>
             <p
               className="font-bold leading-none tabular-nums"
@@ -461,7 +461,7 @@ export function ScoringView({
           className="min-h-[64px] touch-manipulation rounded-full px-14 py-4 text-2xl font-bold"
           style={{ background: INK, color: '#0d0d0f' }}
         >
-          Reveal the score
+          Tampilkan Nilai
         </motion.button>
       </div>
     </div>

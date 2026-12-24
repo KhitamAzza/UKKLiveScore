@@ -71,7 +71,7 @@ export function JoinForm({
         <div>
           <h1 className="text-xl font-semibold text-ink">Join as examiner</h1>
           <p className="mt-1 text-sm text-muted">
-            Enter the 4-digit code from the admin.
+            Masukkan kode 4 digit dari admin.
           </p>
         </div>
 
