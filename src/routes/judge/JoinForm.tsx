@@ -69,7 +69,7 @@ export function JoinForm({
         className="w-full max-w-sm space-y-4 rounded-xl bg-surface p-6 shadow-lg"
       >
         <div>
-          <h1 className="text-xl font-semibold text-ink">Join as examiner</h1>
+          <h1 className="text-xl font-semibold text-ink">Masuk sebagai penguji</h1>
           <p className="mt-1 text-sm text-muted">
             Masukkan kode 4 digit dari admin.
           </p>
