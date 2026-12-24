@@ -1,16 +1,75 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { usePresenters, useSession, useRoster } from '../../lib/hooks';
+import {
+  usePresenters,
+  useSession,
+  useRoster,
+} from '../../lib/hooks';
 import {
   removePresenter,
   updatePresenter,
   syncAllRoster,
   deleteAllPresenters,
 } from '../../lib/presenters';
+import {
+  uploadSlides,
+  deleteSlides,
+  getPresenterSlidesMB,
+} from '../../lib/slidesUpload';
 import { startPresentation, toggleSlides } from '../../lib/session';
-import { parseProductLinks } from '../../lib/productLinks';
 import type { Presenter, ScreenMode } from '../../lib/types';
 import { PresenterForm } from './PresenterForm';
 import { ImportPresentersForm } from './ImportPresentersForm';
+
+// Splits only where a new link starts, so commas inside a URL are kept
+function splitLinks(text?: string): string[] {
+  return (text ?? '')
+    .split(/[\s,]+(?=https?:\/\/|data:image\/)/i)
+    .map((s) => s.trim().replace(/,+$/, ''))
+    .filter(Boolean);
+}
+
+function csvCell(value: string | number): string {
+  let text = String(value);
+  // Stops spreadsheet apps from running a value as a formula
+  if (/^[=+\-@]/.test(text)) text = `'${text}`;
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+function exportCsv(presenters: Record<string, Presenter>) {
+  const sorted = Object.values(presenters).sort(
+    (a, b) => (a.order ?? 0) - (b.order ?? 0)
+  );
+  const links = sorted.map((p) => splitLinks(p.productLinks));
+  const maxLinks = Math.max(1, ...links.map((l) => l.length));
+
+  const rows: (string | number)[][] = [
+    [
+      'No', 'Name', 'Type', 'Class', 'Members', 'Title', 'Presented',
+      'Presentation link',
+      ...Array.from({ length: maxLinks }, (_, i) => `Product link ${i + 1}`),
+    ],
+    ...sorted.map((p, i) => [
+      i + 1,
+      p.name ?? '',
+      p.type ?? '',
+      p.class ?? '',
+      (p.members ?? []).join('; '),
+      p.title ?? '',
+      p.donePresenting ? 'Yes' : 'No',
+      p.presentationLink ?? '',
+      ...Array.from({ length: maxLinks }, (_, j) => links[i][j] ?? ''),
+    ]),
+  ];
+
+  // The BOM makes Excel read the file as UTF-8
+  const csv = '\uFEFF' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `presenter-links-${new Date().toLocaleDateString('en-CA')}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 export function PresenterList() {
   const presenters = usePresenters();
@@ -20,22 +79,13 @@ export function PresenterList() {
   const [importing, setImporting] = useState(false);
   const [search, setSearch] = useState('');
 
+  // Sync missing roster entries (runs once per mount if needed)
   const syncingRef = useRef(false);
   useEffect(() => {
     if (syncingRef.current) return;
-    const needsSync = Object.entries(presenters).some(([pid, p]) => {
-      const r = roster[pid];
-      if (!r) return true;
-      return (
-        (r.name ?? '') !== (p.name ?? '') ||
-        (r.class ?? '') !== (p.class ?? '') ||
-        (r.title ?? '') !== (p.title ?? '') ||
-        (r.productLinks ?? '') !== (p.productLinks ?? '') ||
-        (r.presentationLink ?? '') !== (p.presentationLink ?? '') ||
-        (r.members ?? []).join('|') !== (p.members ?? []).join('|')
-      );
-    });
-    if (!needsSync) return;
+    const rosterPids = new Set(Object.keys(roster));
+    const missing = Object.keys(presenters).filter((pid) => !rosterPids.has(pid));
+    if (missing.length === 0) return;
     syncingRef.current = true;
     syncAllRoster(presenters)
       .catch(console.error)
@@ -46,6 +96,7 @@ export function PresenterList() {
 
   const list = useMemo(() => {
     const entries = Object.entries(presenters);
+
     entries.sort(([pa, a], [pb, b]) => {
       const aCurrent = pa === session?.currentPresenterId;
       const bCurrent = pb === session?.currentPresenterId;
@@ -54,8 +105,10 @@ export function PresenterList() {
       const aDone = !!a.donePresenting;
       const bDone = !!b.donePresenting;
       if (aDone !== bDone) return aDone ? 1 : -1;
+
       return (a.order ?? 0) - (b.order ?? 0);
     });
+
     return entries;
   }, [presenters, session?.currentPresenterId]);
 
@@ -79,14 +132,17 @@ export function PresenterList() {
 
   async function handleDeleteAll() {
     if (list.length === 0) return;
+
     if (
       !confirm(
-        `Delete ALL ${list.length} presenter(s)?\n\nThis also deletes their links, scores, and revealed results. This cannot be undone.`
+        `Delete ALL ${list.length} presenter(s)?\n\nThis also deletes their slides, scores, and revealed results. This cannot be undone.`
       )
     )
       return;
+
     const typed = prompt('Type DELETE to confirm:');
     if (typed !== 'DELETE') return;
+
     await deleteAllPresenters().catch((err) => {
       alert(err instanceof Error ? err.message : 'Failed to delete');
     });
@@ -94,6 +150,7 @@ export function PresenterList() {
 
   return (
     <div className="space-y-4">
+      {/* Top bar: heading + actions */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold text-ink">
           Presenters ({list.length})
@@ -106,6 +163,14 @@ export function PresenterList() {
                 className="rounded-lg border border-danger/40 px-3 py-1.5 text-sm text-danger transition-colors hover:bg-danger/25"
               >
                 Delete all
+              </button>
+            )}
+            {list.length > 0 && (
+              <button
+                onClick={() => exportCsv(presenters)}
+                className="rounded-lg border border-line-strong px-3 py-1.5 text-sm text-muted transition-colors hover:border-ink/40 hover:text-ink"
+              >
+                Export CSV
               </button>
             )}
             <button
@@ -124,6 +189,7 @@ export function PresenterList() {
         )}
       </div>
 
+      {/* Search bar */}
       {list.length > 0 && (
         <div className="relative">
           <input
@@ -156,7 +222,9 @@ export function PresenterList() {
       )}
 
       {list.length > 0 && filtered.length === 0 && (
-        <p className="text-sm text-faint">No presenters match “{search}”.</p>
+        <p className="text-sm text-faint">
+          No presenters match “{search}”.
+        </p>
       )}
 
       <ul className="space-y-2">
@@ -188,13 +256,37 @@ function PresenterCard({
   screen: ScreenMode;
   onRemove: () => void;
 }) {
+  const [uploading, setUploading] = useState(false);
   const [starting, setStarting] = useState(false);
   const [toggling, setToggling] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const hasSlides = !!p.hasSlides || !!p.slidesData;
+  const sizeMB = getPresenterSlidesMB(p);
   const isDone = !!p.donePresenting;
-  const hasPresentation = !!p.presentationLink;
-  const productCount = parseProductLinks(p.productLinks).length;
+
+  async function handleUpload(file: File | undefined) {
+    if (!file) return;
+    setError(null);
+    setUploading(true);
+    try {
+      await uploadSlides(pid, file);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Upload failed');
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function handleRemoveSlides() {
+    if (!confirm('Remove the uploaded slides?')) return;
+    setError(null);
+    try {
+      await deleteSlides(pid);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to remove');
+    }
+  }
 
   async function handleStart() {
     setError(null);
@@ -233,9 +325,12 @@ function PresenterCard({
   return (
     <li
       className={`rounded-xl border bg-surface p-4 ${
-        isCurrent ? 'border-success ring-2 ring-success/20' : 'border-line'
+        isCurrent
+          ? 'border-success ring-2 ring-success/20'
+          : 'border-line'
       }`}
     >
+      {/* Header: name + badges / remove */}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2 font-medium text-ink">
@@ -257,14 +352,16 @@ function PresenterCard({
           </div>
 
           {p.title && (
-            <p className="mt-1 break-words text-sm text-muted">{p.title}</p>
+            <p className="mt-1 text-sm text-muted break-words">{p.title}</p>
           )}
           {p.members && p.members.length > 0 && (
-            <p className="mt-0.5 break-words text-xs text-faint">
+            <p className="mt-0.5 text-xs text-faint break-words">
               {p.members.join(' · ')}
             </p>
           )}
-          {p.class && <p className="mt-1 text-xs text-faint">{p.class}</p>}
+          {p.class && (
+            <p className="mt-1 text-xs text-faint">{p.class}</p>
+          )}
         </div>
 
         <button
@@ -275,24 +372,64 @@ function PresenterCard({
         </button>
       </div>
 
+      {/* Actions footer — stacks vertically on mobile */}
       <div className="mt-4 flex flex-col gap-3 border-t border-line pt-3 sm:flex-row sm:items-center sm:justify-between">
+        {/* Slide file controls */}
         <div className="flex flex-wrap items-center gap-2">
-          <span
-            className={`rounded px-2 py-0.5 text-xs ${
-              hasPresentation
-                ? 'bg-success/15 text-success'
-                : 'bg-surface-2 text-muted'
-            }`}
-          >
-            {hasPresentation ? 'Presentation link ✓' : 'No presentation link'}
-          </span>
-          {productCount > 0 && (
-            <span className="rounded bg-surface-2 px-2 py-0.5 text-xs text-muted">
-              Product links {productCount}
-            </span>
+          {hasSlides ? (
+            <>
+              <span className="rounded bg-success/15 px-2 py-0.5 text-xs text-success">
+                Slides {sizeMB.toFixed(1)} MB
+              </span>
+
+              <label
+                className={`cursor-pointer rounded-lg border border-line-strong px-2.5 py-1 text-xs text-muted transition-colors hover:border-ink/40 hover:text-ink ${
+                  uploading ? 'pointer-events-none opacity-50' : ''
+                }`}
+              >
+                {uploading ? 'Uploading…' : 'Replace PDF'}
+                <input
+                  type="file"
+                  accept="application/pdf"
+                  className="hidden"
+                  onChange={(e) => {
+                    handleUpload(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+
+              <button
+                onClick={handleRemoveSlides}
+                className="text-xs text-faint transition-colors hover:text-danger"
+              >
+                Remove slides
+              </button>
+            </>
+          ) : (
+            <>
+              <span className="text-xs text-faint">No slides</span>
+              <label
+                className={`cursor-pointer rounded-lg border border-line-strong px-2.5 py-1 text-xs text-muted transition-colors hover:border-ink/40 hover:text-ink ${
+                  uploading ? 'pointer-events-none opacity-50' : ''
+                }`}
+              >
+                {uploading ? 'Uploading…' : 'Upload PDF'}
+                <input
+                  type="file"
+                  accept="application/pdf"
+                  className="hidden"
+                  onChange={(e) => {
+                    handleUpload(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+            </>
           )}
         </div>
 
+        {/* Present controls */}
         <div className="flex flex-wrap items-center gap-3 sm:justify-end">
           <label className="flex items-center gap-1.5 text-xs text-muted">
             <input
