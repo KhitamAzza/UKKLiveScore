@@ -24,7 +24,7 @@ class ErrorBoundary extends Component<
   }
   render() {
     if (this.state.error) {
-      return <Message>Something went wrong: {this.state.error.message}</Message>;
+      return <Message>Terjadi kesalahan: {this.state.error.message}</Message>;
     }
     return this.props.children;
   }
@@ -55,7 +55,7 @@ function IdleScreen() {
         </p>
       )}
       <p className="mt-6 text-5xl font-bold tracking-tight">Standby</p>
-      <p className="mt-2 text-base text-muted">Waiting for next presentation</p>
+      <p className="mt-2 text-base text-muted">Menunggu peserta selanjutnya</p>
     </div>
   );
 }
@@ -265,9 +265,9 @@ function PresentationItem({ item }: { item: ProductItem }) {
   if (!item.embeddable) {
     return (
       <div className="flex h-full w-full flex-col items-center justify-center gap-4 bg-page p-6 text-center text-ink">
-        <p className="text-lg font-medium">This presentation link can't be embedded</p>
+        <p className="text-lg font-medium">Presetasi ini tidak bisa dibuka di page ini</p>
         <p className="max-w-md text-sm text-muted">
-          Use a Canva design link (canva.com/design/…), Google Slides, Google Drive
+          gunakan Canva design link (canva.com/design/…), Google Slides, Google Drive
           file, YouTube, or direct image URLs.
         </p>
         <a
@@ -276,7 +276,7 @@ function PresentationItem({ item }: { item: ProductItem }) {
           rel="noreferrer"
           className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-hover"
         >
-          Open presentation in new tab ↗
+          Buka presetasi di tab baru ↗
         </a>
       </div>
     );

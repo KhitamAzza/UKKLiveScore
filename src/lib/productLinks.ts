@@ -65,19 +65,21 @@ export function classifyProductUrl(raw: string): ProductItem {
   // Canva — only /design/{id} links can be embedded.
   // Any Canva link (including the homepage) that isn't a design link → fallback.
   if (/(?:^|\/\/)(?:[a-z0-9-]+\.)?canva\.(?:com|link)/i.test(raw)) {
+    // Public links look like /design/{id}/{shareToken}/view and need the token
     const design = raw.match(
-      /canva\.com\/design\/([a-zA-Z0-9_-]+)(?:\/(view|watch|edit))?/i
+      /canva\.com\/design\/([a-zA-Z0-9_-]+)(?:\/(?!(?:view|watch|edit)(?:[/?#]|$))([a-zA-Z0-9_-]+))?(?:\/(view|watch|edit))?/i
     );
     if (!design) {
       // e.g. https://www.canva.com/  or canva.link short links
       return { raw, kind: 'link', embedUrl: raw, embeddable: false };
     }
-    const id = design[1];
-    const mode = design[2]?.toLowerCase() === 'watch' ? 'watch' : 'view';
+    const [, id, token, action] = design;
+    const path = token ? `${id}/${token}` : id;
+    const mode = action?.toLowerCase() === 'watch' ? 'watch' : 'view';
     return {
       raw,
       kind: 'iframe',
-      embedUrl: `https://www.canva.com/design/${id}/${mode}?embed`,
+      embedUrl: `https://www.canva.com/design/${path}/${mode}?embed`,
       embeddable: true,
     };
   }
