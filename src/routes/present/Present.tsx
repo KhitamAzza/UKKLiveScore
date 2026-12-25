@@ -10,6 +10,8 @@ import { bumpPage, setSlidePage, setSlideTotal } from '../../lib/slides';
 import { parseProductLinks } from '../../lib/productLinks';
 import type { ProductItem } from '../../lib/productLinks';
 import { ScoringView } from './ScoringView';
+import { PresentTimer } from './PresentTimer';
+import { QRCodeSVG } from 'qrcode.react';
 
 class ErrorBoundary extends Component<
   { children: ReactNode },
@@ -33,33 +35,49 @@ class ErrorBoundary extends Component<
 export function Present() {
   const session = useSession();
 
-  if (session?.screen === 'slides') {
-    return (
-      <ErrorBoundary key={session.currentPresenterId}>
-        <PresentationViewer />
-      </ErrorBoundary>
-    );
-  }
-  if (session?.screen === 'standby') return <StandbyScreen />;
   if (session?.screen === 'scoring') return <ScoringView />;
-  return <IdleScreen />;
+  if (session?.screen !== 'slides' && session?.screen !== 'standby') {
+    return <IdleScreen />;
+  }
+
+  return (
+    <>
+      {session.screen === 'slides' ? (
+        <ErrorBoundary key={session.currentPresenterId}>
+          <PresentationViewer />
+        </ErrorBoundary>
+      ) : (
+        <StandbyScreen />
+      )}
+      <PresentTimer />
+    </>
+  );
 }
 
 function IdleScreen() {
   const meta = useMeta();
+  // e.g. http://your-host/UKKLiveScore/judge
+  const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+  const judgeUrl = `${window.location.origin}${base}/judge`;
+
   return (
-    <div className="flex h-screen w-screen flex-col items-center justify-center bg-page text-ink">
+    <div className="flex h-screen w-screen flex-col items-center justify-center bg-page p-6 text-center text-ink">
       {meta?.eventName && (
         <p className="text-sm font-medium uppercase tracking-[0.3em] text-muted">
           {meta.eventName}
         </p>
       )}
-      <p className="mt-6 text-5xl font-bold tracking-tight">Standby</p>
-      <p className="mt-2 text-base text-muted">Menunggu peserta selanjutnya</p>
+      <p className="mt-4 text-4xl font-bold tracking-tight">Standby</p>
+
+      <div className="mt-6 rounded-2xl bg-white p-5">
+        <QRCodeSVG value={judgeUrl} size={512} className="h-[45vh] w-[45vh]" />
+      </div>
+
+      <p className="mt-4 text-lg font-medium">Penguji : scan untuk bergabung</p>
+      <p className="mt-1 break-all text-sm text-muted">{judgeUrl}</p>
     </div>
   );
 }
-
 function StandbyScreen() {
   const session = useSession();
   const meta = useMeta();

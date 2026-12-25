@@ -1,4 +1,4 @@
-import { get, ref, update } from 'firebase/database';
+import { get, ref, serverTimestamp, update } from 'firebase/database';
 import { db } from './firebase';
 import type { Presenter, Examiner, Criterion, CriterionAverage } from './types';
 
@@ -18,6 +18,7 @@ export async function startPresentation(presenterId: string) {
     'session/currentPresenterId': presenterId,
     'session/currentPresenterName': presenter.name,
     'session/currentPresenterClass': presenter.class,
+    'session/startedAt': serverTimestamp(),
     'session/scoringPhase': null,
     'session/revealAt': null,
     'session/allowScoreEdits': false,
@@ -60,6 +61,7 @@ export async function startNextPresentation() {
 
   await startPresentation(next.pid);
   return next.pid;
+  
 }
 
 export async function toggleSlides() {
@@ -159,6 +161,7 @@ export async function advanceToIdle() {
     'session/currentPresenterId': null,
     'session/currentPresenterName': null,
     'session/currentPresenterClass': null,
+    'session/startedAt': null,
     'session/scoringPhase': null,
     'session/revealAt': null,
   });

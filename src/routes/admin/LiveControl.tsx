@@ -20,6 +20,7 @@ import { averageFor, purgeAllScores, getPurgePreview } from '../../lib/scoring';
 import { updatePresenter, cleanupLegacySlides } from '../../lib/presenters';
 import { AdminScoresPanel } from './AdminScoresPanel';
 import { bumpPage, setSlidePage } from '../../lib/slides';
+import { TimerSettings } from './TimerSettings';
 
 export function LiveControl() {
   const session = useSession();
@@ -158,6 +159,8 @@ export function LiveControl() {
           </div>
         </>
       )}
+
+      <TimerSettings />
 
       <div className="space-y-3 rounded-xl border border-line bg-surface p-5">
         <h3 className="text-sm font-semibold text-ink">Controls</h3>

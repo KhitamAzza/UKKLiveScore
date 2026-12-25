@@ -76,7 +76,7 @@ export function JoinForm({
         </div>
 
         <div>
-          <label className="mb-1 block text-sm text-muted">Your code</label>
+          <label className="mb-1 block text-sm text-muted">Kode anda</label>
           <input
             value={code}
             onChange={(e) =>
