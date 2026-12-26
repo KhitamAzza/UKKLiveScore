@@ -123,8 +123,8 @@ export function DriveUpload({
         />
       </label>
       <p className="mt-1 text-xs text-muted">
-        {status || 'Photos only, max 10 MB each. For video, paste a YouTube link below.'}
-        {busy && ' Keep this page open.'}
+        {status || 'Hanya Foto dan desain, jika video upload di Youtube dan paste linknya dibawah.'}
+        {busy && ' Jangan tutup halaman ini.'}
       </p>
     </div>
   );

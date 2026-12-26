@@ -148,7 +148,7 @@ export function UploadPortal() {
                   <div className="shrink-0 text-right">
                     {r.presentationLink ? (
                       <span className="rounded-full bg-success/15 px-2.5 py-1 text-xs font-medium text-success">
-                        ✓ Link submitted
+                        ✓ Presentasi dikumpulkan
                       </span>
                     ) : (
                       <span className="rounded-full bg-surface-2 px-2.5 py-1 text-xs text-muted">
@@ -287,7 +287,7 @@ function UploadDialog({
           <div className="rounded-lg bg-success/15 p-4 text-center">
             <p className="font-semibold text-success">Links saved ✓</p>
             <p className="mt-1 text-xs text-success/80">
-              Your presentation and product links are ready.
+              Presentasi kamu sudah dikumpulkan.
             </p>
             <button
               onClick={onClose}
