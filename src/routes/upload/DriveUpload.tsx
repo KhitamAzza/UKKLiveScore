@@ -4,8 +4,16 @@ const SCRIPT_URL = import.meta.env.VITE_DRIVE_UPLOAD_URL as string;
 const CHUNK = 5 * 1024 * 1024;
 
 async function call(body: object) {
+  if (!SCRIPT_URL) throw new Error('VITE_DRIVE_UPLOAD_URL is missing');
   const res = await fetch(SCRIPT_URL, { method: 'POST', body: JSON.stringify(body) });
-  const data = await res.json();
+  const text = await res.text();
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    console.error('Script response:', res.status, res.url, text);
+    throw new Error(`Script did not return data (status ${res.status})`);
+  }
   if (data.error) throw new Error(data.error);
   return data;
 }
