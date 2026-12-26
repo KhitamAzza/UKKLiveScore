@@ -147,13 +147,21 @@ export async function deleteAllPresenters(): Promise<number> {
 export async function submitPresenterLinks(
   pid: string,
   presentationLink: string,
-  productLinks: string
+  productLinks: string,
+  title = ''
 ) {
   const now = Date.now();
   const pres = presentationLink.trim();
   const prod = productLinks.trim();
 
+  const name = title.trim();
+
   await update(ref(db), {
+    // An empty box keeps any title the admin already set
+    ...(name && {
+      [`presenters/${pid}/title`]: name,
+      [`roster/${pid}/title`]: name,
+    }),
     [`presenters/${pid}/presentationLink`]: pres,
     [`presenters/${pid}/productLinks`]: prod,
     [`presenters/${pid}/linksSubmittedAt`]: now,
