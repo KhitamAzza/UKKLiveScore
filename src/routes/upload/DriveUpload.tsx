@@ -69,8 +69,22 @@ export function DriveUpload({
     setBusy(true);
     onBusy(true);
     try {
-      for (let i = 0; i < files.length; i++) {
-        const file = files[i];
+      // Copy every photo into memory first: some phones revoke access
+      // to a picked file after a moment
+      setStatus('Reading photos…');
+      const copies: File[] = [];
+      for (const f of files) {
+        try {
+          copies.push(new File([await f.arrayBuffer()], f.name, { type: f.type }));
+        } catch (e) {
+          const reason = e instanceof Error ? e.name : 'unknown';
+          throw new Error(
+            `Cannot open "${f.name}" (${reason}). Save it to your phone first, then choose it from the Files app.`
+          );
+        }
+      }
+      for (let i = 0; i < copies.length; i++) {
+        const file = copies[i];
         const label = `Uploading ${i + 1} of ${files.length}`;
         setStatus(`${label}… 0%`);
         const url = await uploadFile(file, `${owner} - ${file.name}`, (p) =>
@@ -94,21 +108,23 @@ export function DriveUpload({
           busy ? 'pointer-events-none opacity-50' : ''
         }`}
       >
-        Upload Foto saja
+        Upload photos
         <input
           type="file"
           multiple
           accept="image/jpeg,image/png,image/webp"
           className="hidden"
-          onChange={(e) => {
-            handle(Array.from(e.target.files ?? []));
-            e.target.value = '';
+          onChange={async (e) => {
+            const input = e.target;
+            // Reset only after the files have been read
+            await handle(Array.from(input.files ?? []));
+            input.value = '';
           }}
         />
       </label>
       <p className="mt-1 text-xs text-muted">
-        {status || 'Hanya menerima Foto maksimal 10 Mb tiap foto, untuk video berikan link Youtube.'}
-        {busy && ' Jangan tutup Halaman ini.'}
+        {status || 'Photos only, max 10 MB each. For video, paste a YouTube link below.'}
+        {busy && ' Keep this page open.'}
       </p>
     </div>
   );
