@@ -299,7 +299,7 @@ function UploadDialog({
         ) : (
           <>
             <div>
-              <label className="mb-1 block text-sm text-muted">Presentation title</label>
+              <label className="mb-1 block text-sm text-muted">Judul Presentasi</label>
               <input
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
@@ -311,7 +311,7 @@ function UploadDialog({
 
             <div>
               <label className="mb-1 block text-sm text-muted">
-                Presentation link <span className="text-danger">*</span>
+                Link Presentasi <span className="text-danger">*</span>
               </label>
               <input
                 type="url"
