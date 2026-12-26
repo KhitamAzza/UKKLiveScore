@@ -57,12 +57,12 @@ export function UploadPortal() {
           {meta?.eventName ?? 'Live Score'}
         </h1>
         <p className="mt-0.5 text-xs text-muted">
-          Submit presentation link and final product links
+          Submit link presentasi dan hasil akhir produk untuk setiap siswa.
         </p>
         <div className="mt-3 flex items-center gap-3 text-xs text-muted">
           <span>
             <span className="font-semibold text-ink">{submittedCount}</span> of{' '}
-            {totalCount} submitted
+            {totalCount} sudah mengumpulkan
           </span>
           <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-2">
             <div
@@ -85,7 +85,7 @@ export function UploadPortal() {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search your name, group, or class…"
+              placeholder="Cari nama, anggota kelompok, atau kelas…"
               className="flex-1 rounded-lg border border-line-strong bg-surface-2 px-3 py-2 text-sm text-ink outline-none placeholder:text-faint focus:border-ink/50"
             />
             <div className="flex gap-1 rounded-lg border border-line bg-surface p-1">
@@ -114,7 +114,7 @@ export function UploadPortal() {
 
           {entries.length > 0 && filtered.length === 0 && (
             <p className="py-12 text-center text-sm text-faint">
-              No matching presenter.
+              Tidak ada presenter yang cocok.
             </p>
           )}
 
@@ -260,7 +260,7 @@ function UploadDialog({
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-xs uppercase tracking-wide text-faint">
-              Submitting links for
+              Pengumpulan untuk {entry.type ?? 'presenter'}
             </p>
             <h2 className="mt-0.5 text-lg font-semibold text-ink">
               {entry.name}
