@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { onValue, ref } from 'firebase/database';
 import { db } from '../../lib/firebase';
 import { useMeta, useSession } from '../../lib/hooks';
-import { playSound } from '../../lib/Sound';
+import { playSound } from '../../lib/sound';
 
 export function PresentTimer() {
   const session = useSession() as { startedAt?: number } | null | undefined;

@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { useSession, usePresenters, useExaminers, useMeta } from '../../lib/hooks';
 import { averageFor } from '../../lib/scoring';
 import { revealScores } from '../../lib/session'
-import { playSound, stopSounds } from '../../lib/Sound';
+import { playSound, stopSounds } from '../../lib/sound';
 
 
 
