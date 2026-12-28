@@ -1,10 +1,10 @@
-// Put your own files in public/sounds/ as rise.mp3, low.mp3, okay.mp3,
+// Put your own files in public/sounds/ as bar.mp3, rise.mp3, low.mp3, okay.mp3,
 // good.mp3, best.mp3, timer.mp3. A missing file uses the built-in placeholder.
-type Name = 'rise' | 'low' | 'okay' | 'good' | 'best' | 'timer';
+type Name = 'bar' | 'rise' | 'low' | 'okay' | 'good' | 'best' | 'timer';
 
-const NAMES: Name[] = ['rise', 'low', 'okay', 'good', 'best', 'timer'];
+const NAMES: Name[] = ['bar', 'rise', 'low', 'okay', 'good', 'best', 'timer'];
 // Placeholder notes in Hz
-const NOTES: Record<Exclude<Name, 'rise'>, number[]> = {
+const NOTES: Record<Exclude<Name, 'bar' | 'rise'>, number[]> = {
   low: [392, 440],
   okay: [392, 494, 587],
   good: [523, 659, 784, 1047],
@@ -50,7 +50,7 @@ export function stopSounds() {
   playing.clear();
 }
 
-/** For "rise", ms is the bar animation time and score sets how high it climbs. */
+/** For "bar" and "rise", ms is the bar animation time and score sets how high it climbs. */
 export function playSound(name: Name, ms = 0, score = 0) {
   const audio = ctx;
   if (!audio || audio.state !== 'running') return;
@@ -63,11 +63,18 @@ export function playSound(name: Name, ms = 0, score = 0) {
     const source = audio.createBufferSource();
     source.buffer = buffer;
     source.connect(gain);
-    start(source, now, name === 'rise' ? now + ms / 1000 : undefined);
+    let end: number | undefined;
+    if (name === 'bar' || name === 'rise') {
+      // Short fade so it doesn't click when the bar stops
+      end = now + ms / 1000;
+      gain.gain.setValueAtTime(1, end - 0.15);
+      gain.gain.linearRampToValueAtTime(0, end);
+    }
+    start(source, now, end);
     return;
   }
 
-  if (name === 'rise') {
+  if (name === 'bar' || name === 'rise') {
     const end = now + ms / 1000;
     const osc = audio.createOscillator();
     osc.type = 'triangle';

@@ -184,7 +184,7 @@ export function ScoringView({
         setValue(0);
         if (await wait(350)) return;
         if (typeof score === 'number') {
-          if (soundOn.current) playSound('rise', JUROR_MS, score);
+          if (soundOn.current) playSound('bar', JUROR_MS, score);
           await animate(score, JUROR_MS, setValue, isCancelled);
           if (cancelled) return;
           setValue(score);
