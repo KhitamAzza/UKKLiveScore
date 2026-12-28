@@ -12,6 +12,7 @@ import type { ProductItem } from '../../lib/productLinks';
 import { ScoringView } from './ScoringView';
 import { PresentTimer } from './PresentTimer';
 import { QRCodeSVG } from 'qrcode.react';
+import { ProductModal } from '../../components/ProductModal';
 
 class ErrorBoundary extends Component<
   { children: ReactNode },
@@ -50,6 +51,32 @@ export function Present() {
         <StandbyScreen />
       )}
       <PresentTimer />
+      {/* key: closes the popup when the next student starts */}
+      <ProductButton key={session.currentPresenterId} />
+    </>
+  );
+}
+
+// Final product (video / photos), opened on top of the present screen
+function ProductButton() {
+  const session = useSession();
+  const presenters = usePresenters();
+  const [open, setOpen] = useState(false);
+
+  const pid = session?.currentPresenterId ?? null;
+  const items = parseProductLinks(pid ? presenters[pid]?.productLinks : undefined);
+  if (items.length === 0) return null;
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="fixed bottom-6 right-6 z-40 rounded-full bg-primary px-5 py-3 text-sm font-semibold text-white shadow-lg hover:bg-primary-hover"
+      >
+        ▶ Hasil Akhir Karya
+      </button>
+      {open && <ProductModal items={items} onClose={() => setOpen(false)} />}
     </>
   );
 }
@@ -268,16 +295,6 @@ function PresentationItem({ item }: { item: ProductItem }) {
       />
     );
   }
-  {item && (item.kind === 'iframe' || item.kind === 'link') && (
-  <a
-    href={item.raw}
-    target="_blank"
-    rel="noreferrer"
-    className="pointer-events-auto mt-1 inline-block text-xs text-white/70 underline"
-  >
-    Open ↗
-  </a>
-)}
 
   // Canva homepage / Drive folder / other known non-embeddable links
   if (!item.embeddable) {
