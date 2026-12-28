@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { useSession, usePresenters, useExaminers, useMeta } from '../../lib/hooks';
 import { averageFor } from '../../lib/scoring';
 import { revealScores } from '../../lib/session'
+import { playSound, stopSounds } from '../../lib/Sound';
 
 
 
@@ -59,6 +60,10 @@ function lockAt(score: number): string {
   return rgb(v < 40 ? RED : v < 70 ? ORANGE : v < 85 ? GREEN : BLUE);
 }
 
+// Same zones as the final background color
+const fanfare = (score: number) =>
+  score < 40 ? 'low' : score < 70 ? 'okay' : score < 85 ? 'good' : 'best';
+
 // Fast at low numbers, slower and slower near the top
 const ease = (p: number) => 1 - Math.pow(1 - p, 4);
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -95,6 +100,9 @@ export function ScoringView({
   const presenters = usePresenters();
   const examiners = useExaminers();
   const meta = useMeta();
+  const soundOn = useRef(true);
+  soundOn.current =
+    (meta as { sound?: { enabled?: boolean } } | null | undefined)?.sound?.enabled !== false;
 
   const pid = session?.currentPresenterId ?? null;
   const presenter = pid ? presenters[pid] : undefined;
@@ -176,6 +184,7 @@ export function ScoringView({
         setValue(0);
         if (await wait(350)) return;
         if (typeof score === 'number') {
+          if (soundOn.current) playSound('rise', JUROR_MS, score);
           await animate(score, JUROR_MS, setValue, isCancelled);
           if (cancelled) return;
           setValue(score);
@@ -197,6 +206,7 @@ export function ScoringView({
       const avg = dataRef.current.avg;
       setBgT(0);
       setPhase('avg');
+      if (soundOn.current) playSound('rise', AVG_MS, avg);
       await animate(
         avg,
         AVG_MS,
@@ -213,11 +223,13 @@ export function ScoringView({
       setBgT(1.4);
       setBg(lockAt(avg)); // stays until the admin resets
       setPhase('final');
+      if (soundOn.current) playSound(fanfare(avg));
     };
 
     run();
     return () => {
       cancelled = true;
+      stopSounds();
     };
   }, [go, pid, ready]);
 

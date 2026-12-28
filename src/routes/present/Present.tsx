@@ -133,8 +133,8 @@ function StandbyScreen() {
         )}
         <div className="mb-6 inline-flex items-center gap-2 rounded-full bg-success/15 px-3 py-1 text-xs font-medium text-success">
           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-success" />
-          Now presenting
-        </div>
+          Presentasi dari
+          </div>
         <h1 className="break-words text-6xl font-bold tracking-tight">{name}</h1>
         {title && <p className="mt-3 break-words text-2xl text-muted">{title}</p>}
         {members.length > 0 && (
