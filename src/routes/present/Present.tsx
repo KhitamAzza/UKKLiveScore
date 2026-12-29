@@ -13,6 +13,7 @@ import { ScoringView } from './ScoringView';
 import { PresentTimer } from './PresentTimer';
 import { QRCodeSVG } from 'qrcode.react';
 import { ProductModal } from '../../components/ProductModal';
+import { NextUp } from './NextUp';
 
 class ErrorBoundary extends Component<
   { children: ReactNode },
@@ -95,6 +96,7 @@ function IdleScreen() {
         </p>
       )}
       <p className="mt-4 text-4xl font-bold tracking-tight">Standby</p>
+      <NextUp />
 
       <div className="mt-6 rounded-2xl bg-white p-5">
         <QRCodeSVG value={judgeUrl} size={512} className="h-[45vh] w-[45vh]" />

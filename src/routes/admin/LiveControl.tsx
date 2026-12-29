@@ -21,6 +21,7 @@ import { updatePresenter, cleanupLegacySlides } from '../../lib/presenters';
 import { AdminScoresPanel } from './AdminScoresPanel';
 import { bumpPage, setSlidePage } from '../../lib/slides';
 import { TimerSettings } from './TimerSettings';
+import { UpNext } from './UpNext';
 import { MinScoreSettings } from './MinScoreSettings';
 import { SoundSettings } from './SoundSettings';
 
@@ -161,6 +162,8 @@ export function LiveControl() {
           </div>
         </>
       )}
+
+      <UpNext />
 
       <TimerSettings />
       <SoundSettings />
