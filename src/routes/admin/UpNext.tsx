@@ -22,6 +22,7 @@ export function UpNext() {
   const presenters = usePresenters();
   const session = useSession();
   const [error, setError] = useState('');
+  const [movedId, setMovedId] = useState<string | null>(null);
   const queue = getQueue(presenters, session?.currentPresenterId);
   const next = queue[0]?.[1];
 
@@ -30,6 +31,7 @@ export function UpNext() {
     const ids = sortByOrder(presenters).map(([pid]) => pid);
     const waiting = queue.map(([pid]) => pid);
     const slots = waiting.map((pid) => ids.indexOf(pid));
+    setMovedId(waiting[from]);
     waiting.splice(to, 0, ...waiting.splice(from, 1));
     slots.forEach((slot, i) => (ids[slot] = waiting[i]));
     setError('');
@@ -62,9 +64,19 @@ export function UpNext() {
             <summary className="cursor-pointer text-muted">Running order ({queue.length})</summary>
             <ol className="mt-2 max-h-80 space-y-1 overflow-y-auto">
               {queue.map(([pid, p], i) => (
-                <li key={pid} className="flex items-center gap-2">
+                <li
+                  key={pid}
+                  className={`flex items-center gap-2 rounded-lg border px-2 py-1 transition-colors ${
+                    movedId === pid
+                      ? 'border-primary bg-primary/15'
+                      : 'border-transparent hover:border-primary/50 hover:bg-surface-2'
+                  }`}
+                >
+                  <span className="w-7 shrink-0 rounded bg-surface-2 text-center font-mono font-bold">
+                    {i + 1}
+                  </span>
                   <span className="min-w-0 flex-1 truncate">
-                    {i + 1}. {p.name}
+                    {p.name}
                     {checks(p).some((c) => !c.ok) && <span className="text-warn"> ⚠</span>}
                   </span>
                   <button aria-label="Move up" className={button} disabled={i === 0} onClick={() => move(i, i - 1)}>↑</button>
