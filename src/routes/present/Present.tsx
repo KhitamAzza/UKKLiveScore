@@ -321,6 +321,7 @@ function PresentationItem({ item }: { item: ProductItem }) {
     <iframe
       src={item.embedUrl}
       title="Presentation"
+      onLoad={(e) => e.currentTarget.focus()}
       className="h-full w-full border-0 bg-white"
       allowFullScreen
     />

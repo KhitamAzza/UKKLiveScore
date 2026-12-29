@@ -4,6 +4,7 @@ import {
   useSession,
   useMyScore,
   useRoster,
+  useMeta,
 } from '../../lib/hooks';
 import { submitScore } from '../../lib/scoring';
 import { criteriaTotal } from '../../lib/Criteria';
@@ -14,6 +15,8 @@ export function ScoringForm({ code, name }: { code: string; name: string }) {
   const session = useSession();
   const criteria = useCriteria();
   const roster = useRoster();
+  const meta = useMeta() as { minScore?: { enabled?: boolean; value?: number } } | null | undefined;
+  const minScore = meta?.minScore?.enabled ? meta.minScore.value ?? 0 : 0;
   const [inputs, setInputs] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -117,6 +120,8 @@ export function ScoringForm({ code, name }: { code: string; name: string }) {
     0
   );
 
+  const belowMin = complete && total < minScore;
+
   function setScore(id: string, raw: string, max: number) {
     const digits = raw.replace(/\D/g, '');
     const next = digits === '' ? '' : String(Math.min(Number(digits), max));
@@ -125,7 +130,7 @@ export function ScoringForm({ code, name }: { code: string; name: string }) {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!complete) return;
+    if (!complete || belowMin) return;
     setError(null);
 
     const parsed: Record<string, number> = {};
@@ -279,6 +284,12 @@ export function ScoringForm({ code, name }: { code: string; name: string }) {
         <div className="sticky bottom-0 border-t border-line bg-surface px-6 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
           <div className="mx-auto max-w-sm">
             {error && <p className="mb-2 text-sm text-danger">{error}</p>}
+            {minScore > 0 && (
+              <p className={`mb-2 text-xs ${belowMin ? 'text-danger' : 'text-faint'}`}>
+                Nilai total minimal {minScore}
+                {belowMin && ` (kurang ${minScore - total})`}
+              </p>
+            )}
             <div className="flex items-center justify-between gap-4">
               <p className="text-3xl font-bold tabular-nums text-ink">
                 {total}
@@ -286,7 +297,7 @@ export function ScoringForm({ code, name }: { code: string; name: string }) {
               </p>
               <button
                 type="submit"
-                disabled={busy || !complete}
+                disabled={busy || !complete || belowMin}
                 className="flex-1 rounded-xl bg-primary py-3 text-sm font-semibold text-white hover:bg-primary-hover disabled:opacity-40"
               >
                 {busy ? 'Submitting…' : submitted ? 'Update score' : 'Submit score'}
